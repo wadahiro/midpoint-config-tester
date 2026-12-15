@@ -27,14 +27,14 @@ class PreconditionSpec : FunSpec({
     test("a body that changes midPoint needs a precondition as its first test") {
         val results = launch(MissingPrecondition::class)
         results.error("the first test").message!! shouldContain "is no precondition"
-        results.error("the second test").message!! shouldContain "Not run"
+        results.ignored("the second test") shouldContain "Not run"
     }
 
-    test("a precondition that fails fails the other tests without running them, nested ones by name") {
+    test("a precondition that fails skips the other tests without running them, nested ones by name") {
         val results = launch(FailingPrecondition::class)
         results.of("precondition: the user is there").shouldBeInstanceOf<TestResult.Failure>()
-        results.failure("a test").message!! shouldContain "Not run: the precondition of"
-        results.failure("a nested test").message!! shouldContain "Not run: the precondition of"
+        results.ignored("a test") shouldContain "Not run: precondition 'precondition: the user is there' of"
+        results.ignored("a nested test") shouldContain "Not run: precondition 'precondition: the user is there' of"
         Ran.tests shouldBe emptyList()
     }
 
@@ -53,7 +53,7 @@ class PreconditionSpec : FunSpec({
     test("a precondition that changes midPoint fails, and the tests after it do not run") {
         val results = launch(WritingPrecondition::class)
         results.error("precondition: writes").message!! shouldContain "changed midPoint"
-        results.error("a test").message!! shouldContain "Not run"
+        results.ignored("a test") shouldContain "Not run: precondition 'precondition: writes'"
     }
 
     test("a body that only reads needs no precondition") {
@@ -117,6 +117,9 @@ private fun CollectingTestEngineListener.of(name: String): TestResult =
 
 private fun CollectingTestEngineListener.error(name: String): Throwable =
     of(name).shouldBeInstanceOf<TestResult.Error>().cause
+
+private fun CollectingTestEngineListener.ignored(name: String): String =
+    of(name).shouldBeInstanceOf<TestResult.Ignored>().reason ?: ""
 
 private fun CollectingTestEngineListener.failure(name: String): AssertionError =
     of(name).shouldBeInstanceOf<TestResult.Failure>().cause

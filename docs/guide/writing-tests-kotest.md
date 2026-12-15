@@ -36,7 +36,7 @@ class CampaignSpec : MidPointConfigSpec({
   mappings behind the values it read, as in JUnit.
 - A container whose body changes midPoint (a driver call, a `t.raw()` write, a `t.config()` change, a target system, a file, the clock...)
   checks what it made in its first test, a `precondition("...") { }`: the test only reads, and its name says what the
-  tests after it depend on. When it fails, the container's other tests fail without running (they are not skipped),
+  tests after it depend on. When it fails, the container's other tests are skipped, each by its name with the reason "Not run: precondition '<name>' of '<container>' failed" (`<skipped>` in the report, apart from a test that ran and failed),
   each by its name, the nested ones too: a test of a rule cannot pass on a state the body never made. A first test
   that is no precondition after such a body fails, as a precondition that is not the first test or that changes
   midPoint. A body that only reads needs none; `steps` follow the same rule. The test is named

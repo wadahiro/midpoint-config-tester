@@ -45,7 +45,8 @@ import io.kotest.engine.test.TestResult
  *
  * A container whose body changes midPoint (a driver call, a raw write, a target system, a file, the clock...) checks
  * what it made in its first test, a [precondition]: the test only reads, and when it fails, the container's other tests
- * fail without running (they are not skipped), each by its name. A first test that is no precondition after such a
+ * are skipped, each by its name with the reason "Not run: precondition '<name>' of '<container>' failed" (a
+ * `<skipped>` in the report, apart from a test that ran and failed). A first test that is no precondition after such a
  * body fails, as a precondition that is not the first test or that changes midPoint:
  *
  * ```
@@ -76,7 +77,8 @@ abstract class MidPointConfigSpec(body: MidPointConfigSpec.() -> Unit = {}) : Fr
      * A running container: midPoint's activity when its body started, its checkpoint (not for steps), and why its
      * tests do not run (its precondition failed or was missing, or the container's one did).
      */
-    private class Frame(val activityAtStart: Long, val steps: Boolean, var failure: Throwable?) {
+    private class Frame(val activityAtStart: Long, val steps: Boolean, var failure: Throwable?,
+            var blocker: String? = null) {
         var started = false
         var checkpoint: Checkpoint? = null
         /** midPoint's activity right after the last restore: the container's body must not add to it. */
@@ -119,7 +121,7 @@ abstract class MidPointConfigSpec(body: MidPointConfigSpec.() -> Unit = {}) : Fr
         val tester = t
         MidPointConfigTestLifecycle.bind(tester)
         val frame = frames[parent] ?: return explained(tester, runContainer(testCase, execute, null))
-        frame.failure?.let { return notRun(testCase, execute, parent, it) }
+        if (frame.failure != null) return notRun(testCase, execute, parent, frame)
         val first = !frame.started
         frame.started = true
         val precondition = testCase.config?.tags?.contains(Precondition) == true
@@ -136,7 +138,8 @@ abstract class MidPointConfigSpec(body: MidPointConfigSpec.() -> Unit = {}) : Fr
         if (misuse != null) {
             val failure = IllegalStateException(misuse)
             frame.failure = failure
-            return if (testCase.type == TestType.Container) notRun(testCase, execute, parent, failure)
+            frame.blocker = "'${testCase.name.name}' (misuse)"
+            return if (testCase.type == TestType.Container) notRun(testCase, execute, parent, frame)
             else failing(testCase, execute, failure)
         }
         if (!frame.steps) {
@@ -161,9 +164,11 @@ abstract class MidPointConfigSpec(body: MidPointConfigSpec.() -> Unit = {}) : Fr
                         " '${parent.name.name}' changed midPoint: a precondition only reads what the container's" +
                         " body made; change midPoint in the body")
                 frame.failure = failure
+                frame.blocker = "precondition '${testCase.name.name}'"
                 return TestResult.Error(result.duration, failure)
             }
             frame.failure = result.errorOrNull
+            frame.blocker = "precondition '${testCase.name.name}'"
             return result
         } finally {
             frame.checkpoint?.let {
@@ -175,17 +180,18 @@ abstract class MidPointConfigSpec(body: MidPointConfigSpec.() -> Unit = {}) : Fr
     }
 
     /**
-     * A test of a container whose precondition failed or was missing: a leaf fails without running; a container runs
+     * A test of a container whose precondition failed or was missing: a leaf is skipped; a container runs
      * its body, so that its tests are known, and each of them fails so.
      */
     private suspend fun notRun(testCase: TestCase, execute: suspend (TestCase) -> TestResult, parent: TestCase,
-            cause: Throwable): TestResult {
+            frame: Frame): TestResult {
+        val cause = frame.failure ?: throw IllegalStateException("notRun without a failure")
+        // a leaf is skipped, not failed: a report must tell a test that did not run from one that ran and failed
+        val reason = "Not run: ${frame.blocker ?: "the precondition"} of '${parent.name.name}' failed: ${cause.message}"
         if (testCase.type == TestType.Container) {
-            return runContainer(testCase, execute, cause)
+            return runContainer(testCase, execute, cause, frame.blocker)
         }
-        val message = "Not run: the precondition of '${parent.name.name}' failed or is missing"
-        return failing(testCase, execute,
-                if (cause is AssertionError) AssertionError(message, cause) else IllegalStateException(message, cause))
+        return TestResult.Ignored(reason)
     }
 
     /** The test, run with a body that throws the error instead of its own (Kotest reports it as any other test). */
@@ -197,12 +203,12 @@ abstract class MidPointConfigSpec(body: MidPointConfigSpec.() -> Unit = {}) : Fr
      * did not hold gets the failure: its tests do not run.
      */
     private suspend fun runContainer(testCase: TestCase, execute: suspend (TestCase) -> TestResult,
-            failure: Throwable?): TestResult {
+            failure: Throwable?, blocker: String? = null): TestResult {
         if (testCase.type != TestType.Container) {
             return execute(testCase)
         }
         val frame = Frame(MidPointConfigTestLifecycle.activity(t), testCase.config?.tags?.contains(Steps) == true,
-                failure)
+                failure, blocker)
         frames[testCase] = frame
         try {
             return execute(testCase)
@@ -262,7 +268,7 @@ internal object Only {
 /**
  * The container's first test, which checks what the container's body made before the tests that depend on it: it only
  * reads midPoint. Required after a body that changes midPoint ([MidPointConfigSpec]); when it fails, the container's
- * other tests fail without running.
+ * other tests are skipped.
  */
 suspend fun FreeSpecContainerScope.precondition(name: String, test: suspend TestScope.() -> Unit) =
     "precondition: $name".config(tags = setOf(MidPointConfigSpec.Precondition), test = test)

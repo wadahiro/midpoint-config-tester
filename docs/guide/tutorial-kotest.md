@@ -39,7 +39,7 @@ class Step1JoinerSpec : MidPointConfigSpec({
 ## Step 2: a mover, nothing else, and rows as tests
 
 The container hires John once. Its first test is a `precondition`: it checks the state the container's code made,
-and when it fails, the container's tests fail without running, each by its name, rather than each failing for a
+and when it fails, the container's tests are skipped (`<skipped>` in the report, not a failure), each by its name, rather than each failing for a
 reason it does not test. `verifyAll { }` claims what the verb did, and fails listing whatever no check claimed;
 `none()` is a verification without checks ([What a block did](effects.md)). `withData` makes a test of each row, each
 from the container's state.
