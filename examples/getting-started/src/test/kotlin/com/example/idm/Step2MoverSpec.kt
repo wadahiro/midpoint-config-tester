@@ -4,7 +4,6 @@ import com.github.wadahiro.midpoint.configtester.MidPointConfigTest
 import com.github.wadahiro.midpoint.configtester.kotest.MidPointConfigSpec
 import com.github.wadahiro.midpoint.configtester.kotest.precondition
 import com.github.wadahiro.midpoint.configtester.kotest.verifyAll
-import io.kotest.datatest.withData
 
 @MidPointConfigTest
 class Step2MoverSpec : MidPointConfigSpec({
@@ -29,11 +28,10 @@ class Step2MoverSpec : MidPointConfigSpec({
             t.task("Reconcile HR").run().none()
         }
 
-        withData(nameFn = { "moving to ${it.first}" }, "IT" to true, "Finance" to false) { (department, known) ->
-            t.source("HR").modify("1001", "department", department)
+        "moving to Finance, which has no role, leaves him without a role and an LDAP account" {
+            t.source("HR").modify("1001", "department", "Finance")
             t.task("Reconcile HR").run()
-            if (known) t.user("e1001").hasAssignment("Dept $department").hasAccountOn("LDAP")
-            else t.user("e1001").hasNoAssignment("Dept Sales").hasNoAccountOn("LDAP")   // no role for Finance
+            t.user("e1001").hasNoAssignment("Dept Sales").hasNoAccountOn("LDAP")
         }
     }
 })

@@ -79,16 +79,27 @@ feed's scenario rows such as these:
     precondition("Ann has her LDAP account") { t.user("e1000").hasAccountOn("LDAP") }
     withData(
         nameFn = { "last name '${it.lastName}', department '${it.department}'" },
-        Row(" DOE ", "Sales", "Doe", true),
-        Row("MÜLLER", "IT", "Müller", true),
-        Row("Doe", "", "Doe", false),                   // no department: no role, no account
+        Row(" DOE ", "Sales", "Doe"),
+        Row("MÜLLER", "IT", "Müller"),
     ) { row ->
         t.source("HR").add("1001", mapOf("firstName" to "John", "lastName" to row.lastName,
                 "department" to row.department, "startDate" to "2020-04-01"))
         val hired = t.task("Reconcile HR").run()
         t.user("e1001").hasItem("familyName", row.familyName)
-        if (row.account) t.user("e1001").hasAccountOn("LDAP") else t.user("e1001").hasNoAccountOn("LDAP")
+        t.user("e1001").hasAccountOn("LDAP")
         hired.changes().focuses().forEach { it.recompute().none() }
     }
+}
+```
+
+Rows share one operation and one kind of expected result: no `if` on the row in the body. Rows that expect a different
+kind of result are a separate test with its own assertions, as the empty department of the list above:
+
+```kotlin
+"a joiner with no department gets no role and no account" {
+    t.source("HR").add("1002", mapOf("firstName" to "Bob", "lastName" to "Doe", "department" to "",
+            "startDate" to "2020-04-01"))
+    t.task("Reconcile HR").run()
+    t.user("e1002").hasNoAssignment("Dept Sales").hasNoAccountOn("LDAP")   // no department: no role, no account
 }
 ```

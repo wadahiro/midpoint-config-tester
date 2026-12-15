@@ -41,8 +41,8 @@ class Step1JoinerSpec : MidPointConfigSpec({
 The container hires John once. Its first test is a `precondition`: it checks the state the container's code made,
 and when it fails, the container's tests are skipped (`<skipped>` in the report, not a failure), each by its name, rather than each failing for a
 reason it does not test. `verifyAll { }` claims what the verb did, and fails listing whatever no check claimed;
-`none()` is a verification without checks ([What a block did](effects.md)). `withData` makes a test of each row, each
-from the container's state.
+`none()` is a verification without checks ([What a block did](effects.md)). Each test starts from the container's
+state: the Finance test does not see the IT move before it.
 
 ```kotlin
 @MidPointConfigTest
@@ -68,11 +68,10 @@ class Step2MoverSpec : MidPointConfigSpec({
             t.task("Reconcile HR").run().none()
         }
 
-        withData(nameFn = { "moving to ${it.first}" }, "IT" to true, "Finance" to false) { (department, known) ->
-            t.source("HR").modify("1001", "department", department)
+        "moving to Finance, which has no role, leaves him without a role and an LDAP account" {
+            t.source("HR").modify("1001", "department", "Finance")
             t.task("Reconcile HR").run()
-            if (known) t.user("e1001").hasAssignment("Dept $department").hasAccountOn("LDAP")
-            else t.user("e1001").hasNoAssignment("Dept Sales").hasNoAccountOn("LDAP")   // no role for Finance
+            t.user("e1001").hasNoAssignment("Dept Sales").hasNoAccountOn("LDAP")
         }
     }
 })
