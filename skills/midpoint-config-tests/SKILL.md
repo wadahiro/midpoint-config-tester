@@ -1,7 +1,7 @@
 ---
 name: midpoint-config-tests
 license: EUPL-1.2
-description: Writes automated tests of a midPoint deployment's configuration with midpoint-config-tester (JUnit, a real midPoint in the test JVM, no GUI). Use when asked to test, automate the manual test cases of, or set up tests for a midPoint configuration directory (post-initial-objects, resources, roles, object templates, tasks, function libraries); when deciding which manual or E2E test cases belong in such tests; or when a config test module fails to load the configuration. Covers the module and manifest, loading a real deployment (stand-ins for resources, custom jars and beans, replaced initial objects, placeholders, support builds and forks of midPoint), triaging manual cases, minimal test data, the scenario and unit test APIs, debugging, and reporting what the tool lacks.
+description: Writes automated tests of a midPoint deployment's configuration with midpoint-config-tester (JUnit or Kotest, a real midPoint in the test JVM, no GUI). Use when asked to test, automate the manual test cases of, or set up tests for a midPoint configuration directory (post-initial-objects, resources, roles, object templates, tasks, function libraries); when deciding which manual or E2E test cases belong in such tests; or when a config test module fails to load the configuration. Covers the module and manifest, loading a real deployment (stand-ins for resources, custom jars and beans, replaced initial objects, placeholders, support builds and forks of midPoint), triaging manual cases, minimal test data, the scenario and unit test APIs, debugging, and reporting what the tool lacks.
 ---
 
 # Testing a midPoint configuration with midpoint-config-tester
@@ -69,7 +69,7 @@ preparation scripts for that.
 | sets `<constants>` in config.xml (`<const>`, `midpoint.getConst`) | `constants: { name: test-value }` |
 | replaces one of midPoint's initial objects in its build (e.g. a system configuration with a PolyString normalizer) | an overlay directory with that file: a file with an initial object's OID replaces it as a whole, and `000-` sorts first |
 | uses a feature of its midPoint build the release lacks | run on that build (section 1); an overlay without the feature only as a last resort |
-| resources | `targets.<resource name>`: `mirror` (default, any connector); experimental (docs/guide/real-connectors.md): `csv`/`ldap` (the real connector against the tester's stand-ins) or `real` (any connector against a system the test provides, with a `RealSystem` that restores its data) |
+| resources | `targets.<resource name>`: `mirror` (default, any connector); experimental (https://github.com/wadahiro/midpoint-config-tester/blob/main/docs/guide/real-connectors.md): `csv`/`ldap` (the real connector against the tester's stand-ins) or `real` (any connector against a system the test provides, with a `RealSystem` that restores its data) |
 | scripts call HTTP services (webhooks) via `java.net.URL` | `http.redirect: ["https://hooks.example.com"]`; requests are recorded |
 | mail | `mail: { redirect: true }` (default) |
 | recurring tasks | always held (no key): they run only when a test runs them (`t.task(name).run()`, `t.clock().runDue()`) |
@@ -127,58 +127,9 @@ resource it cannot stand in for at once; then midPoint's import errors, one file
 
 ## 4. Triage the manual test cases
 
-Classify each case before writing tests; most of a GUI-driven manual case is often midPoint logic. An object
-template's item validation (`item/validation/server`: a form's "identifier is taken", "3 to 100 characters") runs
-only in the GUI's form, never when a test adds the object through the model: test it with
-`t.newObjectForm(type).archetype(a).parent(org).validate(item, value).passes()` / `.fails(message)` (an existing
-object's: `t.editForm(type, name)`), as the user who fills it in with `t.actor(user).newObjectForm(type)` (their
-`actor` and authorizations, and whether they may open the page), the whole form with `.submit().saves()` /
-`.rejects(item)` (`submit()` waits for the GUI's save in the background to end; `.submit().outcome()`: `SAVED`,
-`REJECTED` with the page's messages, `INCOMPLETE` still running after 120 s, `UNDETERMINED` no result shown). Several values of a multi-valued item in one save, as its value rows take them:
-`.set("extension/tags", listOf("a", "b"))` (exactly these), on `editForm` `.add(item, v)` / `.remove(item, v)`. A
-boolean's or an enumeration's drop-down takes the choice: `.set("extension/vip", true)`, `null` clears it. Numbers, dates (`Instant`, to the minute), durations, QNames and lookup values are typed as the field takes them; a reference or a password fails `set` (change it through `t.actor(u).modify`). The tester runs the GUI's own page in the JVM, nothing to declare
-(docs/guide/gui-and-authorizations.md). The "+" of a members panel: its buttons by `t.org(x).offersNewMember(type,
-archetype[, relation])` (configuration), the user's by `t.actor(u).createMemberButton(t.org(x)).isShown()` /
-`.isHidden()`, and `.click(type, archetype[, relation])` is the new member's form, `.set(...).submit().saves()`. The
-tabs of the page as the user sees them: `t.actor(u).editForm(Orgs.SITE_1).tabs().hasTab("Members").hasNoTab("Governance")`
-(a tab by label, label key or identifier; `.names()`, `.tab(x).hiddenBecause()`). A user's own profile page (the side
-menu's Profile, `#selfAll`, for a user without `#userDetails`): `t.actor(u).selfProfileForm().set("telephoneNumber", v)
-.submit().saves()`, the same form API (`tabs()`, `validate`, read-only fields fail `set`; the Save needs both phases;
-4.8+ `adminGuiConfiguration/selfProfilePage` picks its panels). A user's own password change (the side menu's
-Credentials, `#selfAll`): `t.actor(u).selfCredentials().currentPassword(old).newPassword(new).submit().saves()`,
-`.deselect("LDAP")` / `.select("LDAP")` a target, `.open()` for `asksCurrentPassword()`, `targets()`,
-`unmetRequirements()`, a refusal by `rejectsWithMessageContaining(part)` (a policy or authorization refusal changes
-nothing; 4.8+ with the targets not listed the policy's message is in `targetResults()`, not `messages()`). The side menu as the user sees it,
-built by the GUI (an item listed when any of the user's authorizations names its page's action, whatever the decision;
-pair it with `canOpen(url)`, the enforcer's decision): `t.actor(u).sideMenu().hasItem(MenuPage.REQUEST_ACCESS)
-.hasNoSection("ADMINISTRATION")`, `.hasItem("/admin/users")` / `("All users")`, `.hasNoItem(MenuPage.ROLES)`,
-`.labels()`, `.item(x).url()`. The rows of its Assignments and
-Inducements tabs as the user sees them, with the rows' Unassign and the "+" (the security enforcer with the object,
-request phase): `t.actor(u).editForm(Roles.TEAM_1).inducements().hasRow(Roles.META_1).row(Roles.META_1).hasUnassign()`,
-`.assignButton().isHidden()`; removing a row and saving as the user does it, refused by the model as an
-unassignment (`#unassign`, an inducement's with `orderConstraints` order 1):
-`t.actor(u).editForm(Roles.TEAM_1).uninduce(Roles.META_1).submit().saves()` / `.rejectsWith(message)` (exact) /
-`.rejectsWithMessageContaining("(meta-1)")` (a part: the model's refusals embed OIDs; also
-`.failsWithMessageContaining(text)` on `validate`),
-`.unassign(Orgs.SITE_1)` on the Assignments tab. Several rows in one Save are chained (`.unassign(a).unassign(b)
-.unassign(c).submit()`, or `form = form.unassign(r)` in a loop): a form is immutable, each `set` / `add` / `remove` /
-`unassign` / `uninduce` returns a new one, and `submit()` of a form whose derived form was dropped fails
-(`IllegalStateException`: `... changes derived from it were dropped: unassign(Role a), ...`) rather than saving
-without them. Which roles the request-access page shows a requester (computed
-as the line's GUI computes it: 4.0 / 4.4 `roleManagement`, 4.8+ the GUI profile's `accessRequest`; each entry
-ANDed with what they may assign to the target, searched as them):
-`t.actor(u).requestAccess().offersRole(Roles.VPN).showsNoRole(Roles.ADMIN_TOOLS)`, `.requestAccess(Users.JACK)
-.offersTarget(Users.JACK).withRelation(ORG_MANAGER).offersRole(...)`, `.withType(ServiceType::class.java)` for an
-org folder's services (4.0 / 4.4: a folder lists roles and services together, `withType` only narrows), `.explain(role)` for why; then its Submit with the page's options: `t.actor(u).request().assign(role)`, several roles in one Submit
-`.request().comment("why").assign(roleA, roleB)` (one case per role needing approval; `roleManagement/defaultExecuteAfterAllApprovals`
-false applies each role as it is approved, true (default) all together at the end), a cart `.request().submit(c -> c.assign(a).assign(b, x -> x.validTo(end)))`,
-several targets `.request(u1, u2).assign(role)` (the GUI's task owned by the requester, waited for; 4.0 adds it through the
-model, so a requester needs `#add` of `TaskType` as midPoint's End user role grants it, 4.4 starts it unchecked, 4.8+
-privileged, so only a deny of the requester's refuses it; a target refused fails the task on it). A members panel's Assign and Unassign as the user does them (the GUI's task
-or change, its authorization checks): `t.actor(u).orgTreeMembersPanel(t.org(x)).assign(ORG_MANAGER, t.user(j))`,
-`.unassign(ORG_MANAGER, t.user(j))` (a row), `.unassignSelected(...)`, `.unassignAll(...)`; the same on
-`membersPanel(x)` and `governancePanel(x)` of the details page; `.assignButton().isShown()` / `.isHidden()`; a refusal
-with `t.expectFailure { ... }`.
+Classify each case before writing tests; most of a GUI-driven manual case is often midPoint logic: forms, tabs, the
+menu, requests and the members panel run in the JVM with `t.actor(u)`. Before you classify a case D for its GUI part,
+read `references/gui.md` (the call list).
 
 - **A, scenario**: a midPoint-internal flow (sync, mappings, roles and inducements, lifecycle, tasks, approvals,
   certification, notifications, what is provisioned to a target).
@@ -195,102 +146,81 @@ The clock moves midPoint's `Clock` and the JVM's time sources as scripts read th
 time setting cannot move in a manual test. It does not move `System.currentTimeMillis()` called from Java (the
 audit's timestamps, custom Java libraries), `System.nanoTime()`, the database or other processes; recurring tasks run
 only through `t.clock().runDue()` or `t.task(name).run()` (interval and cron, by the shifted clock). The table:
-`docs/guide/midpoint-features.md`, "What moves with `t.clock()`".
+`https://github.com/wadahiro/midpoint-config-tester/blob/main/docs/guide/midpoint-features.md`, "What moves with `t.clock()`".
 
 ## 5. Write the tests
 
 - **Minimal data per test.** Do not reproduce the manual environment's data set; take only its shape (attribute names,
   code formats, categories) and create what one test needs, fictitious, in the test.
-- **Packages**: `configtest` (the deployment itself), `scenario` (one class per feature or test-case group, javadoc
-  naming the manual case IDs), `unit` (functions and scripts).
-- **Calls** (https://github.com/wadahiro/midpoint-config-tester/blob/main/docs/guide/writing-tests-junit.md and the pages it links):
+- **Packages**: `configtest` (the deployment itself), `scenario` (one class per feature or test-case group, KDoc
+  or javadoc naming the feature; the case IDs are in the test names, or in `@DisplayName` for JUnit), `unit` (functions and scripts).
+- **Names.** A test's name starts with the manual case's ID as a literal, then what it claims in one line:
+  `"CASE-012: the account is in the LDAP group vpn"`. So a search for the ID lands on the assertions and
+  `-Dtester.only=CASE-012` runs it. One case ID per test, and no ranges: `tester.only` matches the start of the name,
+  so a second ID in the name is never selected. Two cases that one test settles are two tests, or the test takes the
+  first and the other is noted in its body. Never build the ID from data (`"${row.id}: ..."`). A container's name
+  states the given, so a case ID there would select the whole container: containers and preconditions carry none. A test no case asks for (a pinned current
+  behaviour, a boundary nobody wrote down) starts with one fixed marker of the project's choice (e.g. `NO-CASE:`),
+  so the list of them can be reviewed.
+- **Kotest (Kotlin)**: a container (`"given" - { body; precondition(...) { }; "CASE-1: ..." { } }`) runs its body
+  once and each test starts from midPoint as the body left it. A body that changes midPoint needs a `precondition`
+  as its first test (reads only). `withData` rows are one operation with one kind of expected result, no `if` on the
+  row. Read `references/kotest.md` before writing a Kotest spec.
+- **Calls** (the full list is `references/calls.md`, read it before writing a test; the reference is https://github.com/wadahiro/midpoint-config-tester/blob/main/docs/guide/writing-tests-junit.md and the pages it links):
   - sources and targets: `t.source(r).add(name, attrs)`, `.modify`, `.delete`; `t.reconcile(r)`; `t.target(r).account(n)`
   - tasks: `t.task(name).run()`; a task shipped suspended: `t.task(name).resume()`, then `t.task(name).run()` on its
     own line (a verb is a statement: never chain onto an `Effects`; in Kotlin `.run()` there is the standard
     library's); an operator's Suspend: `t.task(name).suspend()`; stopped in the middle: `.stopAfter(n).run()`
-  - users: `t.user(n).exists().hasItem(path, v).hasAssignment(r).hasAccountOn(r).isEnabled()/isDisabled()/isArchived()`;
-    `values(path)` for extension items; `hasAssignment(r)` is the default relation, a manager's
-    `hasAssignment(r, SchemaConstants.ORG_MANAGER)`; an assignment with a validity:
-    `assign(r, a -> a.validTo(end))` (also in `request().assign` and `modify(m -> m.assign(...))`)
-  - focuses by name or OID: `t.org(name).add(...)` for a name the test gives and midPoint keeps; a focus an object
-    template names (or renames): `val org = t.addOrg { ... }` (`addUser`, `addRole`, `addService`), then `org` and
-    `org.oid()` where a name goes, never the name it was added with
-  - refusals: `t.expectFailure { ... }.isPolicyViolation()` / `.isNotAuthorized()` / `.isAlreadyExists()`, claims;
-    the message the GUI shows (a constraint's `presentation/message`, translated): `.userMessage("ja")`, with the
-    deployment's `midpoint.home/localization` given as the manifest's `config.localization`
-  - a resource's provisioning scripts (run through an SSH `additionalConnector`): accepted and recorded, never run;
-    `c.connectorCalls().to(r).scripts().single().hasArgument("user", "jdoe").codeContains("mkdir")`; a broken
-    connection: `t.target(r).scriptsFail()`
-  - what a verb did, and nothing else: `effects.verifyAll(c -> { c.changes().of(n).single().only(...); ... })`
-    (Kotest: `effects.verifyAll { changes()... }`, the lambda after the parentheses); nothing at all: `none()`
-  - the configuration at rest, after a verb that provisions: `effects.changes().focuses().forEach { it.recompute().none() }`
-    and a second task run `.none()`; a strong outbound to an attribute midPoint cannot read is sent on every
-    recompute, a strong password on every reconcile (and recomputation task, which reconciles by default): claim it
-    (`only(...)`) or make it normal
-  - a source feed: rows as `withData` in a container (blanks, case, apostrophes, non-ASCII, empty optional cells, a
-    date at the day boundary, an unknown code), each row from the container's prefix
-  - time: `t.clock().advance("P31D")`; a script's time window at its bounds (`LocalTime.now()` against 22:00):
-    `t.clock().stopAt(day.atTime(21, 59, 59, 999_000_000))` stops the clock there, to the millisecond
-  - cron tasks at a time of day: start the test at a fixed time first, `t.clock().startAt(day.atTime(12, 0))`, so
-    what is due does not depend on when the test runs (never an `Assumptions` on `LocalTime.now()`)
-  - functions: `t.midpoint().script("lib.execute('f', [user: u])").variable("u", user).evaluate().value()`
-  - a constant of a deployed script lowered for one case (a daily limit of hundreds made 2), instead of editing the
-    deployed object by hand: `t.config().functionLibrary(lib).function(f).replace("LIMIT = 300", "LIMIT = 2")` (the
-    text exactly once; the next evaluation runs it; gone at the test's end and at a restore to an earlier checkpoint)
-  - files scripts read: `t.midpoint().files().map("/dir").write("/dir/in.tsv", text)`
-  - the directories the deployment's tasks write in (its volume): manifest `files: { initial: { /dir: files/dir } }`
-    (empty directories by a `.gitkeep`); a due task that cannot write fails `t.clock().runDue()`
-  - a flow whose tests repeat the same first steps: a `@Nested @TestInstance(PER_CLASS)` class whose `@BeforeAll`
-    (a `MidPointConfigTester` parameter) is the prefix, run once; each of its tests starts from it (writing-tests-junit.md, "Nested
-    classes"). In Kotlin, a Kotest spec (`MidPointConfigSpec`, https://github.com/wadahiro/midpoint-config-tester/blob/main/docs/guide/writing-tests-kotest.md): a container
-    (`"started" - { prefix; "test" { } }`), `steps(...)` for tests that continue each other; never put work between a
-    container's tests
-  - a shell command (a report's post-report script) sees the mapped directory in its arguments; one it builds itself
-    does not. midPoint only logs a failed post-report script (WARN), so assert the file it should have written
-  - a change from a service's channel (a hook that checks it): `t.inChannel(channelUri, () -> ...)`
-  - an object collection's list as a user sees it (a "my requests" page): `t.actor(user).collection(name)`
-  - an object as a user sees it, the items they may not read removed: `t.actor(user).read(t.user(x))`
-    `.hasItem(path, values...)` / `.hasNoItem(path)` / `.values(path)`
-  - an approver's own work items (their "My work items", deputies included), decided as them:
-    `t.actor(approver).workItems().forUser(x).single().approve()`; `t.workItems()` reads every work item as the
-    administrator
-  - a certification reviewer's comment column (a save of the comment alone, the response kept):
-    `campaign.reviews().forUser(x).single().comment(t.actor(reviewer), text)`, read back with `.comment()` of a
-    review listed again; `accept(actor)` / `revoke(actor)` later keep that comment, as the GUI's buttons send it
-  - a campaign the test did not start (a task, a script, a report import or the model API made it):
-    `t.campaign(nameOrOid)` gives the same `Campaign` as `t.certification(definition).start()`, with its `reviews()`,
-    `comment`/`accept`/`revoke` and stage verbs (all lines; fails if there is no such campaign)
-  - an account's naming attribute and identifier are attributes too: `account(dn).hasAttribute("dn", dn)`, a SCIM
-    user's `hasAttribute("userName", name)` / `hasAttribute("id", id)`
-  - a user's own change or deletion in the GUI (a self-service form, deleting from a list):
-    `t.actor(user).modify(t.user(x)) { it.set(path, value) }`, `t.actor(user).delete(t.user(x))`. An actor's
-    operations run synchronously in a lightweight task of the operation, as the GUI's, in the GUI's channel
-    (`MidPointConfigTester.GUI_CHANNEL`) and owned by the actor. The tasks midPoint starts from one are midPoint's, as
-    in production: a task runs with its owner's authorizations; an approved request's execution runs in the request's
-    channel, owned by the requester; a background task in the channel stored in it (reconciliation, import and live
-    sync switch to their own). A server task the test runs (`t.task(name).run()`) runs as the task defines, not as an
-    actor; to test what a user starts in the background, run the task they would start, owned by them
-    (`docs/guide/gui-and-authorizations.md`)
-  - calls a service makes on a user's behalf (a self-service application over midPoint's REST API; keep the
-    service's own protocol in the project): `t.callAs(Caller.user(u).privileged().owner(u).channel(uri), () -> ...)`
-  - a client of midPoint's own REST API (4.8+): `t.rest().basic(user, password).get("/ws/rest/self")`, `.header(...)`,
-    `.patch(path, json)`; `status()`, `body()`, `json()`, `effects()`; through midPoint's authentication and authorizations
-    (the system configuration must reference a security policy), not `callAs`
-  - a custom endpoint of the deployment (a server the tester cannot host): `t.midpoint().createBean(ServiceClass.class)`
-    and `t.midpoint().invoke(label, (task, result) -> service.call(...))`; its protocol stays in the project
-  - mails `t.mails()`, HTTP `t.httpRequests()` (answers: `t.httpServer().on(method, url).respond(status, body)`), what scripts log `t.logs().info().containing(...)`, the audit log
-    `t.audit().ofType("DELETE_OBJECT").execution().target(name).single().outcome()` (a part of the test:
-    `t.audit(() -> ...)`; midPoint audits to its database, so audit reports and scripts that search it work; another
-    system's SQL on midPoint's own tables: `t.repositoryDatabase().rows(sql, ...)`), a mail that cannot be sent
-    `t.mailServer().reject(address)`, a mail to an address the RFCs do not allow (`john..doe@example.com`; midPoint
-    4.10+ sends it with `-Dmail.mime.address.strict=false`): listed, the address read leniently in `to()`/`cc()`/`from()`
-    (else the header as written) and noted in `mail.unreadable()`, never failing `mails()` or a verb; failures
-    `t.expectFailure(() -> ...)`
+  - a task's outcome: `run()` and `runDue()` fail on `FATAL_ERROR` and on `PARTIAL_ERROR` (some objects failed).
+    Add `allowPartialErrors()` only where a partial error is the specified outcome, and then assert what failed
+    (`t.effectsOf { ... }.logs()`, the objects left as they were)
+  - a task that converges over several runs (parallel workers): allow partial errors in the runs before the last, then
+    `t.task(name).run()` on its own line for the last (`t.clock().allowPartialErrors().runDue()` likewise)
+  - run only what the case names: `runDue()` runs every due task. Deadlines, escalations and delayed actions are
+    triggers (`t.clock().advance("P5D").runTriggerScanner()`), validity dates `runValidityScanner()`
 - **Lines differ.** Check the line notes (https://github.com/wadahiro/midpoint-config-tester/blob/main/docs/guide/lines.md#line-notes) before asserting status values
   (e.g. an archived user is `archived` on 4.4 and `disabled` on 4.8 and later).
+- **Tests that pass on any configuration** (each of these was found green and empty):
+  - "the task does not process X": read the task's query first and make X selected by everything but the condition
+    under test (active, the right archetype, linked); an X the query never selects passes whatever the rule is.
+    Assert a processed control in the same run.
+  - a value the stand-in or the manifest made (an identifier the mirror issued, a `store` expression's result): it
+    is no behaviour of the configuration; assert what a mapping derived from it.
+  - a helper that asserts a state (`shouldBeProvisioned()`): read what state it assumes before reusing it on a
+    state made another way (re-linked, migrated, raw).
+  - a non-privileged user's GUI step done with the model API (`t.actor(u).modify { }`): the GUI also needs the
+    button's and the task's authorizations. Use the GUI call of section 4 as `t.actor(u)`; the model API only for
+    the administrator, or where the case says the change comes from outside the GUI.
+  - a negative check of a tab: `tabs().hasNoTab("typo")` passes for any name that is not on the page, a misspelling
+    too. Pair it with `hasTab(key)` of a tab the user has, and name the tab by its key, not its label.
 - **Pin bugs you find** as tests of the current behavior, with a comment of what was intended, and report them.
 
-## 6. When a test fails
+## 6. Prove that each new test can fail
+
+A new test that passes proves nothing until one change of the configuration makes it fail. For every group of new
+tests that claim one behaviour, break the configuration once, in the line that decides that behaviour (a threshold
+moved by one day, an outbound removed, a condition turned to `false`, a text of a mail changed), run the spec, restore.
+
+| Step | Command | Must show |
+|---|---|---|
+| 1. clean, and the line is the one you mean | `git status --short -- <config dirs>`; `sed -n '<n>p' <file>` | nothing; the line to break (line numbers in notes drift) |
+| 2. break one line | edit, then `git diff --stat -- <config dirs>` | exactly that file, 1 line. Empty: nothing was broken (a `sed -i` that differs by platform, a pattern that did not match); do not run |
+| 3. run the spec | `mvn test -Dtest=<Spec>` | the tests named for that behaviour fail by an assertion of their own lines, and their container's `precondition: ...` test passes; a skipped test ("Not run: precondition ...") is not a detection |
+| 4. restore | `git checkout -- <file>`; `git status --short -- <config dirs>` | nothing |
+
+- **A failed precondition is no evidence.** When the break makes a container's body or its precondition fail (a
+  reconcile ends in `PARTIAL_ERROR`, an account is not made), the tests after it are skipped, which is no failure of the tests' own assertions. Restore and
+  break a line that leaves the prefix as it was and decides only what the test claims.
+- **The deciding assertion is in the test, not in the precondition.** If the only assertion a break can reach is in
+  the precondition, move it to the first line of the test whose name claims it.
+- **Nothing fails.** Either the line does not decide the behaviour (a default, a second guard elsewhere, another
+  authorization grants the same): find the line that does. Or the test would pass on any configuration: fix the test.
+  Do not count the test as automated until a break made it fail.
+- **A "nothing happens" test with no line to break** (the behaviour is the absence of a rule): put a control in the
+  same run that differs only in the deciding condition and is processed, and assert both.
+- Record per group: `file:line` and the change, the tests that failed, the empty `git status` after the restore.
+
+## 7. When a test fails
 
 - A driver call that ran a task fails with the task's errors and `last failure: <object>: <message>`.
 - `target/tester.log` (WARN and up) has midPoint's errors with stack traces.
@@ -298,7 +228,7 @@ only through `t.clock().runDue()` or `t.task(name).run()` (interval and cron, by
 - An external call (Apache HttpClient, AWS SDK) cannot be stood in for: let the test tolerate exactly that error and
   assert midPoint's side.
 
-## 7. What the tool lacks
+## 8. What the tool lacks
 
 When the tool cannot do what a case needs, do not work around it silently. Append to the module's `TOOL-GAPS.md`:
 what was needed, the generic shape (no project names, URLs, data or file names of the deployment), the workaround if
