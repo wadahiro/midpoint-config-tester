@@ -1,0 +1,10 @@
+<role oid="10000000-0000-0000-0000-00000000d0a1" xmlns="http://midpoint.evolveum.com/xml/ns/public/common/common-3">
+    <name>Ldap a</name>
+    <inducement>
+        <construction>
+            <resourceRef oid="10000000-0000-0000-0000-00000000a002" type="ResourceType"/>
+            <kind>account</kind>
+            <intent>default</intent>
+        </construction>
+    </inducement>
+</role>

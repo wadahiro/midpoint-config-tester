@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import org.junit.jupiter.api.Test;
 
+import com.evolveum.midpoint.xml.ns._public.common.common_3.RoleType;
+
 import com.github.wadahiro.midpoint.tester.internal.Checkpoint;
 
 /**
@@ -87,5 +89,33 @@ class ConfigScenarioTest {
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("[label, fixed]");
         assertThatThrownBy(() -> t.config().functionLibrary("exampleLibrary").function("fixed"))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("0 script evaluators");
+    }
+
+    @Test
+    void anyObjectCanBeChangedByItsText(MidPointConfigTester t) {
+        t.config().object(RoleType.class, "Labelled")
+                .replace("exampleLibrary.execute('label', [:])", "'x-' + exampleLibrary.execute('label', [:])");
+        t.user("alice").add();
+        t.user("alice").assign("Labelled");
+        t.user("alice").hasItem("description", "x-" + DEPLOYED);
+    }
+
+    @Test
+    void aChangeOfAnObjectIsGoneInTheNextTest(MidPointConfigTester t) {
+        t.user("alice").add();
+        t.user("alice").assign("Labelled");
+        t.user("alice").hasItem("description", DEPLOYED);
+    }
+
+    @Test
+    void aTextThatIsNotThereFailsAndAnInvalidObjectNamesTheReplacement(MidPointConfigTester t) {
+        Config.DeployedObject<RoleType> role = t.config().object(RoleType.class, "Labelled");
+        assertThatThrownBy(() -> role.replace("no such text", "x"))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("does not occur in RoleType Labelled");
+        assertThatThrownBy(() -> role.replace("<path>description</path>", "<path>nonsense"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("makes no valid object").hasMessageContaining("RoleType Labelled");
+        assertThatThrownBy(() -> t.config().object(RoleType.class, "missing"))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("no RoleType missing");
     }
 }

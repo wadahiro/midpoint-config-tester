@@ -4,7 +4,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
 
+import com.evolveum.midpoint.prism.PrismContext;
+import com.evolveum.midpoint.prism.PrismObject;
 import com.evolveum.midpoint.prism.delta.ItemDelta;
+import com.evolveum.midpoint.xml.ns._public.common.common_3.ObjectType;
 import com.evolveum.midpoint.util.exception.SchemaException;
 import com.evolveum.midpoint.xml.ns._public.common.common_3.ExpressionType;
 import com.evolveum.midpoint.xml.ns._public.common.common_3.FunctionLibraryType;
@@ -20,6 +23,9 @@ import com.github.wadahiro.midpoint.tester.MidPoint;
  * t.config().functionLibrary("batch-library").function("nextBatch")
  *         .replace("int BATCH_LIMIT = 300", "int BATCH_LIMIT = 2");
  * }</pre>
+ *
+ * <p>Any other object (a role, a resource, an object template, a task, a policy) changes by its text:
+ * {@code t.config().object(RoleType.class, "r1").replace("<enabled>true", "<enabled>false")}.</p>
  *
  * <p>A change lasts until the test ends (the next test starts from the deployment as loaded) or until a restore to a
  * checkpoint taken before it (in a Kotest spec, a container's prefix: the change made in a container's body holds for
@@ -39,6 +45,93 @@ public final class Config {
     /** The deployed function library by name (or OID); fails if there is none. */
     public FunctionLibrary functionLibrary(String name) {
         return new FunctionLibrary(name);
+    }
+
+    /** The deployed object of this type by name (or OID); fails if there is none. */
+    public <O extends ObjectType> DeployedObject<O> object(Class<O> type, String nameOrOid) {
+        return new DeployedObject<>(type, nameOrOid);
+    }
+
+    /** A deployed object ({@link #object(Class, String)}) changed by the text of its XML. */
+    @SuppressWarnings("unchecked")
+    public final class DeployedObject<O extends ObjectType> {
+
+        private final Class<O> type;
+        private final String name;
+
+        private DeployedObject(Class<O> type, String name) {
+            this.type = type;
+            this.name = name;
+            existing();
+        }
+
+        /** The object as midPoint has it now (changed by this test, if it was). */
+        public O get() {
+            return existing();
+        }
+
+        /**
+         * Replaces the text in the object's XML (as midPoint serializes it) by the replacement, every occurrence. The
+         * text must occur at least once, so a change of the configuration that moves or rewrites it, or a wrong text,
+         * fails the test instead of leaving the object unchanged. Fails naming the object and the replacement when
+         * the result is no valid object.
+         */
+        public DeployedObject<O> replace(String text, String replacement) {
+            if (text == null || text.isEmpty()) {
+                throw new IllegalArgumentException("config: replace needs the text to replace");
+            }
+            O stored = existing();
+            PrismContext prism = api().prismContext();
+            String xml;
+            try {
+                xml = prism.xmlSerializer().serialize(stored.asPrismObject());
+            } catch (SchemaException e) {
+                throw new IllegalStateException("config: cannot serialize " + this + ": " + e.getMessage(), e);
+            }
+            int occurrences = occurrences(xml, text);
+            if (occurrences == 0) {
+                throw new IllegalArgumentException("config: \"" + text + "\" does not occur in " + this
+                        + "; its XML:\n" + xml);
+            }
+            String changed = xml.replace(text, replacement);
+            PrismObject<O> target;
+            List<ItemDelta<?, ?>> deltas;
+            try {
+                target = prism.parserFor(changed).language(PrismContext.LANG_XML).parse();
+                PrismObject<O> before = (PrismObject<O>) stored.asPrismObject();
+                deltas = new ArrayList<>(before.diff(target).getModifications());
+            } catch (Exception e) {
+                throw new IllegalArgumentException("config: replacing \"" + text + "\" by \"" + replacement + "\" in "
+                        + this + " makes no valid object: " + e.getMessage(), e);
+            }
+            if (!deltas.isEmpty()) {
+                api().modifyConfigurationRaw(type, stored.getOid(), deltas);
+                String now;
+                try {
+                    now = prism.xmlSerializer().serialize(existing().asPrismObject());
+                } catch (SchemaException e) {
+                    throw new IllegalStateException("config: cannot serialize " + this + ": " + e.getMessage(), e);
+                }
+                if (!changed.equals(now)) {
+                    throw new IllegalStateException("config: replaced \"" + text + "\" in " + this
+                            + ", but the repository has:\n" + now);
+                }
+            }
+            return this;
+        }
+
+        private O existing() {
+            O object = api().find(type, name);
+            if (object == null) {
+                throw new IllegalArgumentException("config: no " + this);
+            }
+            return object;
+        }
+
+        @Override
+        public String toString() {
+            return type.getSimpleName() + " " + name;
+        }
     }
 
     /** A deployed function library ({@link #functionLibrary(String)}). */

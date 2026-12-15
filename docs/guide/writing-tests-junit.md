@@ -384,6 +384,16 @@ t.task("Apply results").run();                                           // the 
 t.config().functionLibrary("batchLibrary").function("applyResults").code();  // the code as midPoint has it now
 ```
 
+Any other object (a role, a resource, an object template, a task, a policy) changes by the text of its XML, as
+midPoint serializes it:
+
+```java
+t.config().object(RoleType.class, "Labelled")                            // by type and name or OID
+        .replace("<path>description</path>", "<path>title</path>");      // every occurrence; none: IllegalArgumentException
+```
+
+The object that the replacement makes invalid fails the test with the object's type and name and the replacement.
+
 The change is written past the model (no audit, no policies) through midPoint's repository cache, so the cached
 function libraries and compiled scripts are dropped and the next evaluation reads it, also without a reset in between.
 It lasts until the test ends or a restore to a checkpoint taken before it: in a Kotest spec a change in a container's
