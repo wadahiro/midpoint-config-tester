@@ -726,26 +726,60 @@ final class GuiFormsImpl implements GuiForms {
     }
 
     private static final String CSV_BUTTON = "com.evolveum.midpoint.gui.api.component.button.CsvDownloadButtonPanel";
+    private static final String CSV_MENU_ITEM = "CsvDownloadInlineMenuItem";
+    private static final String DOWNLOAD_MENU = "DropdownButtonPanel";
 
     /**
-     * Whether the GUI shows the user the CSV export button of the list (the user holds {@code #adminCSVexport}). A
-     * line whose GUI has no such button class (it moved or was renamed) cannot say: the export is then not refused.
+     * Whether the GUI shows the user the CSV export of the list (the user holds {@code #adminCSVexport}). The GUI
+     * moved it over the lines: a button of its own (up to 4.10), then an item of a download dropdown (4.11, which
+     * adds only the items the user may use). A line with neither cannot say: the export is then not refused.
      */
     private static boolean exportButtonShown(Page page) {
-        Class<?> button;
+        Class<?> button = null;
         try {
             button = Class.forName(CSV_BUTTON, false, GuiFormsImpl.class.getClassLoader());
         } catch (ClassNotFoundException e) {
-            return true;
+            // the dropdown below
         }
+        Class<?> buttonClass = button;
+        boolean[] known = { buttonClass != null };
         boolean[] shown = { false };
         page.visitChildren(Component.class, (component, visit) -> {
-            if (button.isInstance(component)) {
+            if (buttonClass != null && buttonClass.isInstance(component)) {
                 shown[0] |= component.isVisibleInHierarchy();
+                visit.dontGoDeeper();
+            } else if (isNamed(component.getClass(), DOWNLOAD_MENU)) {
+                known[0] = true;
+                if (component.isVisibleInHierarchy() && hasCsvItem(component)) {
+                    shown[0] = true;
+                }
                 visit.dontGoDeeper();
             }
         });
-        return shown[0];
+        return !known[0] || shown[0];
+    }
+
+    /** The download dropdown lists its items in the list view "dropDownMenu:menuItem". */
+    private static boolean hasCsvItem(Component dropdown) {
+        Component menu = ((org.apache.wicket.MarkupContainer) dropdown).get("dropDownMenu:menuItem");
+        if (menu instanceof org.apache.wicket.markup.html.list.ListView) {
+            for (Object item : ((org.apache.wicket.markup.html.list.ListView<?>) menu).getModelObject()) {
+                if (item != null && isNamed(item.getClass(), CSV_MENU_ITEM)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** Whether the class, or one it extends (the GUI builds anonymous subclasses), has this simple name. */
+    private static boolean isNamed(Class<?> type, String simpleName) {
+        for (Class<?> c = type; c != null; c = c.getSuperclass()) {
+            if (simpleName.equals(c.getSimpleName())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** The first table of the page with columns. */

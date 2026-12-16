@@ -45,9 +45,13 @@ class HomePageScenarioTest {
         List<Map<String, String>> manager = t.actor(Users.IT_MANAGER).homePage().widget("myAccesses").rows();
 
         assertThat(t.actor("administrator").homePage().widget("myAccesses").columns()).containsExactly("Name");
-        assertThat(admin).extracting(row -> row.get("Name")).containsExactlyInAnyOrder("Superuser", "End user");
-        assertThat(manager).extracting(row -> row.get("Name")).contains("IT department", "End user")
-                .doesNotContain("Superuser");
+        // 4.11 shows the description of a role after its name in the same cell
+        assertThat(admin).hasSize(2);
+        assertThat(admin).anyMatch(row -> row.get("Name").startsWith("Superuser"));
+        assertThat(admin).anyMatch(row -> row.get("Name").startsWith("End user"));
+        assertThat(manager).anyMatch(row -> row.get("Name").startsWith("IT department"));
+        assertThat(manager).anyMatch(row -> row.get("Name").startsWith("End user"));
+        assertThat(manager).noneMatch(row -> row.get("Name").startsWith("Superuser"));
     }
 
     /** A widget of the deployment's own (an add-on's Wicket panel) runs as it does in the GUI, for each user. */
