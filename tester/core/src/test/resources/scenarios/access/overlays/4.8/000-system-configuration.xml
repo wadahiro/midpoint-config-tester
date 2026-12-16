@@ -149,6 +149,58 @@
             <targetUrl>https://servicedesk.example.com</targetUrl>
             <label>Service desk</label>
         </additionalMenuLink>
+        <homePage>
+            <type>UserType</type>
+            <widget>
+                <identifier>peopleLink</identifier>
+                <display>
+                    <label>
+                        <orig>People</orig>
+                    </label>
+                    <cssClass>col-md-3</cssClass>
+                </display>
+                <panelType>linkWidget</panelType>
+                <action>
+                    <identifier>people-action</identifier>
+                    <target>
+                        <targetUrl>/admin/users</targetUrl>
+                    </target>
+                </action>
+            </widget>
+            <widget>
+                <identifier>myAccesses</identifier>
+                <display>
+                    <label>
+                        <orig>My accesses</orig>
+                    </label>
+                    <cssClass>col-12 col-xxl-6</cssClass>
+                </display>
+                <displayOrder>10</displayOrder>
+                <panelType>allAssignments</panelType>
+                <previewSize>5</previewSize>
+            </widget>
+            <widget>
+                <identifier>greeting</identifier>
+                <display>
+                    <label>
+                        <orig>Greeting</orig>
+                    </label>
+                </display>
+                <displayOrder>20</displayOrder>
+                <panelType>sampleWidget</panelType>
+            </widget>
+            <widget>
+                <identifier>retired</identifier>
+                <display>
+                    <label>
+                        <orig>Retired</orig>
+                    </label>
+                </display>
+                <visibility>hidden</visibility>
+                <panelType>allAssignments</panelType>
+                <previewSize>5</previewSize>
+            </widget>
+        </homePage>
         <objectCollectionViews>
             <objectCollectionView>
                 <identifier>people</identifier>
@@ -156,6 +208,68 @@
                     <label>People</label>
                 </display>
                 <type>UserType</type>
+                <collection>
+                    <collectionRef oid="30000000-0000-0000-0000-00000000f021" type="ObjectCollectionType"/>
+                </collection>
+            </objectCollectionView>
+            <objectCollectionView>
+                <identifier>people-costs</identifier>
+                <display>
+                    <label>People costs</label>
+                </display>
+                <type>UserType</type>
+                <column>
+                    <name>nameColumn</name>
+                    <path>name</path>
+                    <display>
+                        <label>Login</label>
+                    </display>
+                </column>
+                <column>
+                    <name>costCenterColumn</name>
+                    <previousColumn>nameColumn</previousColumn>
+                    <path>costCenter</path>
+                    <display>
+                        <label>Cost center</label>
+                    </display>
+                </column>
+                <column>
+                    <name>budgetColumn</name>
+                    <previousColumn>costCenterColumn</previousColumn>
+                    <display>
+                        <label>Budget code</label>
+                    </display>
+                    <export>
+                        <expression>
+                            <script>
+                                <code>return 'BUD-' + object.costCenter</code>
+                            </script>
+                        </expression>
+                    </export>
+                </column>
+                <collection>
+                    <collectionRef oid="30000000-0000-0000-0000-00000000f021" type="ObjectCollectionType"/>
+                </collection>
+            </objectCollectionView>
+            <objectCollectionView>
+                <identifier>people-broken</identifier>
+                <display>
+                    <label>People broken</label>
+                </display>
+                <type>UserType</type>
+                <column>
+                    <name>brokenColumn</name>
+                    <display>
+                        <label>Broken</label>
+                    </display>
+                    <export>
+                        <expression>
+                            <script>
+                                <code>throw new IllegalStateException('boom')</code>
+                            </script>
+                        </expression>
+                    </export>
+                </column>
                 <collection>
                     <collectionRef oid="30000000-0000-0000-0000-00000000f021" type="ObjectCollectionType"/>
                 </collection>

@@ -143,12 +143,14 @@ rules:
       shadows list too: their pages allow #usersAll, #users, #usersView
   - name: managers-see-the-views
     for: [it-manager]
-    rows: [gui/views/UserType/people, gui/views/UserType/department-members]
-    value: {default: Y, "4.0": N}
+    rows: [gui/views/UserType/people, gui/views/UserType/department-members, gui/views/UserType/people-costs,
+           gui/views/UserType/people-broken]
+    value: Y
     note: >-
       the side menu lists a type's views to whom it allows #usersAll or #usersView (not #users: the help desk opens
-      the users list but sees no views): the system's People and the Department manager role's My department. On
-      4.0 the menu also gets the view's collection as the user, which the End user role does not read. The GUI's
+      the users list but sees no views): the system's People and the Department manager role's My department (and the
+      4.8 overlay's views). On 4.0 the menu also gets the view's collection as the user, so the Department manager
+      role reads the ObjectCollectionType (the End user role does not). The GUI's
       default view of each type (allUsers...) is in no menu
 
 critical: [it-user/items/modify/assignment, other-user/items/modify/assignment, it-user/delete, other-user/delete,

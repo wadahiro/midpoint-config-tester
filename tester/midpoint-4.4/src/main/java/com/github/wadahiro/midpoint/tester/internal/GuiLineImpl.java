@@ -347,6 +347,44 @@ final class GuiLineImpl implements GuiLine {
                 menuVisible(item), "the subscription state hides it", subs);
     }
 
+    @Override
+    @SuppressWarnings("unchecked")
+    public ViewPage viewPage(Page page, String viewId) {
+        com.evolveum.midpoint.gui.impl.component.menu.LeftMenuPanel panel =
+                (com.evolveum.midpoint.gui.impl.component.menu.LeftMenuPanel) page.get("sidebarMenu");
+        if (panel == null) {
+            throw new IllegalStateException(page.getClass().getSimpleName() + " has no side menu");
+        }
+        List<String> views = new ArrayList<>();
+        List<ViewPage> found = new ArrayList<>();
+        for (com.evolveum.midpoint.web.component.menu.SideBarMenuItem section : panel.getItems()) {
+            for (Object main : menuItems(section)) {
+                List<Object> entries = new ArrayList<>(menuItems(main));
+                entries.add(main);
+                for (Object entry : entries) {
+                    com.evolveum.midpoint.web.component.menu.BaseMenuItem item =
+                            (com.evolveum.midpoint.web.component.menu.BaseMenuItem) entry;
+                    org.apache.wicket.request.mapper.parameter.PageParameters params = item.getParams();
+                    if (item.getPageClass() == null || params == null || params.get("collectionName").isNull()) {
+                        continue;
+                    }
+                    String id = params.get("collectionName").toString();
+                    if (!views.contains(id)) {
+                        views.add(id);
+                    }
+                    if (id.equals(viewId)) {
+                        found.add(new ViewPage((Class<? extends Page>) item.getPageClass(), params));
+                    }
+                }
+            }
+        }
+        if (found.isEmpty()) {
+            throw new IllegalArgumentException("The side menu has no collection view '" + viewId
+                    + "'; the views it lists: " + views);
+        }
+        return found.get(0);
+    }
+
     /** The key translated by the page, as SideBarMenuPanel renders it; a literal label (a view's) stays. */
     private static String menuLabel(Page page, String key) {
         if (key == null) {

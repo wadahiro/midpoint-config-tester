@@ -156,6 +156,67 @@ public final class Actor {
         return out;
     }
 
+    /**
+     * The list the GUI shows the user for an object collection view (its identifier, as the system configuration's or
+     * a role's {@code objectCollectionView/identifier} has it), read from the page the GUI renders for them: the
+     * rows their authorizations let the view's collection find, the columns' values as the GUI exports them. The page
+     * is the one the user's side menu opens for the view, so a view their menu does not list fails. 4.8 and later.
+     */
+    public CollectionView collectionView(String viewId) {
+        return collectionView(viewId, CollectionView.PAGE_SIZE);
+    }
+
+    /** {@link #collectionView(String)} reading {@code pageSize} rows a page (the default is {@link CollectionView#PAGE_SIZE}). */
+    public CollectionView collectionView(String viewId, int pageSize) {
+        explainAuthorizations();
+        return new CollectionView(name, pageSize, (page, size) ->
+                com.github.wadahiro.midpoint.tester.internal.GuiForms.of(tester.deployment().api())
+                        .collectionView(name, viewId, page, size));
+    }
+
+    /**
+     * The widgets of the home page the GUI renders for the user (4.8 and later), read from the page as them: what
+     * their compiled GUI profile's {@code homePage} configures, with the texts, figures and rows each shows.
+     */
+    public HomePage homePage() {
+        explainAuthorizations();
+        return new HomePage(name, com.github.wadahiro.midpoint.tester.internal.GuiForms.of(tester.deployment().api())
+                .homePage(name));
+    }
+
+    /**
+     * The campaigns the GUI's "My active campaigns" lists for the user (4.10 and later), read from the page rendered as
+     * them: the campaigns where they have items to review, with what each tile shows.
+     */
+    public CertificationCampaigns certificationCampaigns() {
+        explainAuthorizations();
+        return new CertificationCampaigns(name,
+                com.github.wadahiro.midpoint.tester.internal.GuiForms.of(tester.deployment().api())
+                        .certificationCampaigns(name));
+    }
+
+    /**
+     * The certification items the GUI's "My certification items" lists for the user (4.10 and later), of every active
+     * campaign, read from the table of the rendered page as {@link #collectionView} reads a list.
+     */
+    public CollectionView certificationItems() {
+        explainAuthorizations();
+        return new CollectionView(name, CollectionView.PAGE_SIZE, (page, size) ->
+                com.github.wadahiro.midpoint.tester.internal.GuiForms.of(tester.deployment().api())
+                        .certificationItems(name, null, page, size));
+    }
+
+    /** {@link #certificationItems()} of one campaign (by name or OID). */
+    public CollectionView certificationItems(String campaign) {
+        explainAuthorizations();
+        String oid = tester.midpoint().find(
+                com.evolveum.midpoint.xml.ns._public.common.common_3.AccessCertificationCampaignType.class, campaign)
+                .getOid();
+        return new CollectionView(name, CollectionView.PAGE_SIZE, (page, size) ->
+                com.github.wadahiro.midpoint.tester.internal.GuiForms.of(tester.deployment().api())
+                        .certificationItems(name, oid, page, size));
+    }
+
     /** Whether a search by the user finds the object ({@code #search} or {@code #read}): the GUI's lists show it. */
     public boolean canSearch(ObjectRef object) {
         return search(typeOf(object)).contains(object);

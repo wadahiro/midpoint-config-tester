@@ -460,6 +460,119 @@ public interface GuiForms {
      */
     List<MenuInfo> menu(String user);
 
+    /**
+     * An object list the GUI shows a user for an object collection view (an entry of the side menu with the view's
+     * {@code collectionName}), read from the rendered page as the user: a column as the GUI exports it (what its CSV
+     * export writes), a row as the GUI lists it. All rows (the page size raised), in the GUI's order.
+     */
+    final class ViewTable {
+        public final String view;
+        public final List<ViewColumn> columns;
+        public final List<ViewRow> rows;
+        /** Whether the GUI shows the user the CSV export button (the user holds the CSV export authorization). */
+        public final boolean exportable;
+        /** The number of rows of the whole list (all pages), as the GUI's table counts them. */
+        public final int total;
+
+        public ViewTable(String view, List<ViewColumn> columns, List<ViewRow> rows, boolean exportable, int total) {
+            this.view = view;
+            this.exportable = exportable;
+            this.total = total;
+            this.columns = Collections.unmodifiableList(new ArrayList<>(columns));
+            this.rows = Collections.unmodifiableList(new ArrayList<>(rows));
+        }
+    }
+
+    /** A column of the list: its header as the GUI shows it, and whether the GUI exports it (a value, not an icon or a button). */
+    final class ViewColumn {
+        public final String header;
+        public final boolean exportable;
+
+        public ViewColumn(String header, boolean exportable) {
+            this.header = header;
+            this.exportable = exportable;
+        }
+    }
+
+    /** A row: the object's OID and name, and the exported value of each column (null: the column is not exportable). */
+    final class ViewRow {
+        public final String oid;
+        public final String name;
+        public final List<String> cells;
+
+        public ViewRow(String oid, String name, List<String> cells) {
+            this.oid = oid;
+            this.name = name;
+            this.cells = Collections.unmodifiableList(new ArrayList<>(cells));
+        }
+    }
+
+    /**
+     * The list of the object collection view as the GUI shows it to the user (null: the administrator): the page the
+     * user's side menu opens for the view, its URL decided as the security filter decides it, one page of its table read
+     * (page counted from 0, the table's page size set to {@code pageSize}). Fails
+     * when the user's menu has no such view, or a column's expression failed.
+     */
+    ViewTable collectionView(String user, String viewId, int page, int pageSize);
+
+    /**
+     * A widget of the home page ("/self/dashboard") as the GUI renders it to the user: its configuration's
+     * identifier, panel type and label, whether it is shown, the texts it shows, for a statistic ("linkWidget") its
+     * figure, and for a widget with a table the rows shown (the preview's own size).
+     */
+    final class HomeWidget {
+        public final String identifier;
+        public final String panelType;
+        public final String label;
+        public final boolean visible;
+        public final List<String> texts;
+        public final String value;
+        public final ViewTable table;
+
+        public HomeWidget(String identifier, String panelType, String label, boolean visible, List<String> texts,
+                String value, ViewTable table) {
+            this.identifier = identifier;
+            this.panelType = panelType;
+            this.label = label;
+            this.visible = visible;
+            this.texts = Collections.unmodifiableList(new ArrayList<>(texts));
+            this.value = value;
+            this.table = table;
+        }
+    }
+
+    /** The widgets of the home page the GUI renders to the user (null: the administrator), in the page's order. 4.8 and later. */
+    List<HomeWidget> homePage(String user);
+
+    /** A campaign the GUI lists as a tile: the campaign, and the texts the tile shows (title, state, stage, deadline...). */
+    final class CampaignTile {
+        public final String oid;
+        public final String name;
+        public final String state;
+        /** What the tile's labels show, by the label's role (status, stage, iteration, deadline, description). */
+        public final Map<String, String> texts;
+
+        public CampaignTile(String oid, String name, String state, Map<String, String> texts) {
+            this.oid = oid;
+            this.name = name;
+            this.state = state;
+            this.texts = Collections.unmodifiableMap(new LinkedHashMap<>(texts));
+        }
+    }
+
+    /**
+     * The campaigns the GUI's "My active campaigns" lists for the user (4.10 and later), read from the page rendered as
+     * them: its URL decided as the security filter decides it, a tile for each campaign.
+     */
+    List<CampaignTile> certificationCampaigns(String user);
+
+    /**
+     * The certification items the GUI's "My certification items" lists for the user (4.10 and later), of the campaign
+     * (by OID; null: of every active campaign), read from the table of the rendered page as {@link #collectionView}
+     * reads a list.
+     */
+    ViewTable certificationItems(String user, String campaignOid, int page, int pageSize);
+
     /** The page opened, the items typed into, then Save. */
     Saved save(Spec spec);
 

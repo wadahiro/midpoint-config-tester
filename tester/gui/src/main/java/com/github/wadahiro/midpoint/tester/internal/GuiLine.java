@@ -119,6 +119,26 @@ interface GuiLine {
      */
     List<GuiForms.MenuInfo> sideMenu(Page page);
 
+    /** The page the side menu opens for a collection view, and the parameters it passes. */
+    final class ViewPage {
+        final Class<? extends Page> page;
+        final org.apache.wicket.request.mapper.parameter.PageParameters parameters;
+
+        ViewPage(Class<? extends Page> page, org.apache.wicket.request.mapper.parameter.PageParameters parameters) {
+            this.page = page;
+            this.parameters = parameters;
+        }
+    }
+
+    /**
+     * The page of the collection view as the logged-in user's side menu opens it (the menu entry with the view's
+     * {@code collectionName}), from a page rendered as them; fails, listing the views the menu has, when there is none.
+     * 4.8 and later.
+     */
+    default ViewPage viewPage(Page page, String viewId) {
+        throw new UnsupportedOperationException("Reading a collection view needs midPoint 4.8 or later");
+    }
+
     /** The first descendant of the container with the id, or null. */
     static Component descendant(org.apache.wicket.MarkupContainer container, String id) {
         Component[] found = new Component[1];

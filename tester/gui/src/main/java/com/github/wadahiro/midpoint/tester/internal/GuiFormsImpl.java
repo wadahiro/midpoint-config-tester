@@ -322,6 +322,425 @@ final class GuiFormsImpl implements GuiForms {
                 });
     }
 
+    /**
+     * The list page of a collection view in a WicketTester of its own as the user: found in the user's side menu (the
+     * page and parameters the menu opens it with), its URL decided as the security filter decides it, rendered with the
+     * table's page size raised, its columns and rows read ({@link #table}). The GUI's expression column answers a
+     * failed expression with the status's label and a logged error; that error fails the read.
+     */
+    @Override
+    public ViewTable collectionView(String user, String viewId, int page, int pageSize) {
+        MidPointApplication app = application(mp);
+        return mp.queryAs(user, null, "collection view " + viewId + " of " + (user == null ? "the administrator" : user),
+                (task, result) -> {
+                    WicketTester tester = new WicketTester(app, initializer.getServletContext(), false);
+                    tester.getSession().setLocale(Locale.getDefault());
+                    tester.startPage(com.evolveum.midpoint.web.page.error.PageError.class);
+                    GuiLine.ViewPage view = LINE.viewPage(tester.getLastRenderedPage(), viewId);
+                    decide(view.page, LINE.mountUrl(view.page), user);
+                    ch.qos.logback.classic.Logger logger = (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory
+                            .getLogger(EXPRESSION_COLUMN);
+                    ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> errors =
+                            new ch.qos.logback.core.read.ListAppender<>();
+                    errors.start();
+                    logger.addAppender(errors);
+                    try {
+                        tester.startPage(view.page, view.parameters);
+                        if (!view.page.isInstance(tester.getLastRenderedPage())) {
+                            throw new AssertionError("The GUI did not open " + view.page.getSimpleName() + " but "
+                                    + tester.getLastRenderedPage().getClass().getSimpleName() + messages(tester));
+                        }
+                        ViewTable table = table(tester, viewId, page, pageSize);
+                        if (!errors.list.isEmpty()) {
+                            List<String> failed = new ArrayList<>();
+                            for (ch.qos.logback.classic.spi.ILoggingEvent event : errors.list) {
+                                if (event.getLevel().isGreaterOrEqual(ch.qos.logback.classic.Level.ERROR)
+                                        && !failed.contains(event.getFormattedMessage())) {
+                                    failed.add(event.getFormattedMessage());
+                                }
+                            }
+                            if (!failed.isEmpty()) {
+                                throw new AssertionError("A column of the view '" + viewId
+                                        + "' failed to evaluate (the GUI shows its status instead of a value): " + failed);
+                            }
+                        }
+                        return table;
+                    } finally {
+                        logger.detachAppender(errors);
+                    }
+                });
+    }
+
+    private static final String CERTIFICATION_PAGES = "com.evolveum.midpoint.gui.impl.page.admin.certification.";
+
+    /** The class of a GUI page that only some lines have; fails naming what the line lacks. */
+    @SuppressWarnings("unchecked")
+    private static Class<? extends Page> pageOf(String name, String needs) {
+        try {
+            return (Class<? extends Page>) Class.forName(name, false, GuiFormsImpl.class.getClassLoader());
+        } catch (ClassNotFoundException e) {
+            throw new UnsupportedOperationException(needs + " (the GUI has no " + name.substring(name.lastIndexOf('.') + 1)
+                    + ")", e);
+        }
+    }
+
+    /** The page opened in a WicketTester of its own as the user, its URL decided first, and what to do with it. */
+    private <T> T openPage(String user, String what, Class<? extends Page> pageClass, PageParameters parameters,
+            java.util.function.Function<WicketTester, T> action) {
+        MidPointApplication app = application(mp);
+        return mp.queryAs(user, null, what + " of " + (user == null ? "the administrator" : user), (task, result) -> {
+            WicketTester tester = new WicketTester(app, initializer.getServletContext(), false);
+            tester.getSession().setLocale(Locale.getDefault());
+            decide(pageClass, LINE.mountUrl(pageClass), user);
+            // the GUI answers an exception with its error page: the cause is what the test needs to see
+            Throwable[] failure = { null };
+            org.apache.wicket.request.cycle.IRequestCycleListener listener =
+                    new org.apache.wicket.request.cycle.IRequestCycleListener() {
+                        @Override
+                        public void onExceptionRequestHandlerResolved(org.apache.wicket.request.cycle.RequestCycle cycle,
+                                org.apache.wicket.request.IRequestHandler handler, Exception exception) {
+                            if (failure[0] == null) {
+                                failure[0] = exception;
+                            }
+                        }
+                    };
+            app.getRequestCycleListeners().add(listener);
+            try {
+                tester.startPage(pageClass, parameters);
+                if (!pageClass.isInstance(tester.getLastRenderedPage())) {
+                    throw new AssertionError("The GUI did not open " + pageClass.getSimpleName() + " but "
+                            + tester.getLastRenderedPage().getClass().getSimpleName() + messages(tester)
+                            + (failure[0] == null ? "" : ": " + rootCause(failure[0])), failure[0]);
+                }
+                return action.apply(tester);
+            } finally {
+                app.getRequestCycleListeners().remove(listener);
+            }
+        });
+    }
+
+    private static String rootCause(Throwable failure) {
+        Throwable cause = failure;
+        while (cause.getCause() != null && cause.getCause() != cause) {
+            cause = cause.getCause();
+        }
+        return cause.getClass().getSimpleName() + ": " + cause.getMessage() + " (at "
+                + (cause.getStackTrace().length == 0 ? "?" : cause.getStackTrace()[0]) + ")";
+    }
+
+    private static final java.util.Set<String> TILE_TEXTS =
+            java.util.Set.of("title", "description", "status", "stage", "iteration", "deadline");
+
+    /** A campaign's tile: the GUI's {@code CampaignTilePanel} (the page makes a subclass of it). */
+    private static boolean isTile(Component component) {
+        for (Class<?> type = component.getClass(); type != null; type = type.getSuperclass()) {
+            if (type.getSimpleName().equals("CampaignTilePanel")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** The campaign a tile shows: the {@code campaignModel} the GUI's tile panel loads it into (null: not loaded). */
+    private static Object campaignOf(Component tile) {
+        for (Class<?> type = tile.getClass(); type != null; type = type.getSuperclass()) {
+            try {
+                java.lang.reflect.Field field = type.getDeclaredField("campaignModel");
+                field.setAccessible(true);
+                Object model = field.get(tile);
+                return model instanceof org.apache.wicket.model.IModel
+                        ? ((org.apache.wicket.model.IModel<?>) model).getObject() : null;
+            } catch (NoSuchFieldException e) {
+                // the superclass
+            } catch (IllegalAccessException e) {
+                throw new IllegalStateException(e);
+            }
+        }
+        throw new IllegalStateException("The campaign tile " + tile.getClass().getName() + " has no campaignModel");
+    }
+
+    /** What a tile's component shows: its label's text, or the labels inside it (a badge, the deadline) joined. */
+    private static String shownText(Component component) {
+        if (!(component instanceof MarkupContainer)) {
+            return component.getDefaultModelObjectAsString();
+        }
+        List<String> labels = new ArrayList<>();
+        ((MarkupContainer) component).visitChildren(org.apache.wicket.markup.html.basic.Label.class, (label, visit) -> {
+            if (label.isVisibleInHierarchy() && !label.getDefaultModelObjectAsString().isBlank()) {
+                labels.add(label.getDefaultModelObjectAsString().trim());
+            }
+        });
+        return labels.isEmpty() && component.getDefaultModel() != null
+                ? component.getDefaultModelObjectAsString() : String.join(" ", labels);
+    }
+
+    @Override
+    public List<CampaignTile> certificationCampaigns(String user) {
+        Class<? extends Page> page = pageOf(CERTIFICATION_PAGES + "PageMyActiveCampaigns",
+                "Reading the campaigns the GUI lists needs midPoint 4.10 or later");
+        return openPage(user, "my active campaigns", page, new PageParameters(), tester -> {
+            List<CampaignTile> tiles = new ArrayList<>();
+            tester.getLastRenderedPage().visitChildren(Component.class, (component, visit) -> {
+                if (!isTile(component)) {
+                    return;
+                }
+                visit.dontGoDeeper();
+                Object campaign = campaignOf(component);
+                Map<String, String> texts = new LinkedHashMap<>();
+                ((MarkupContainer) component).visitChildren(Component.class, (child, inner) -> {
+                    if (child.isVisibleInHierarchy() && TILE_TEXTS.contains(child.getId())
+                            && !texts.containsKey(child.getId())) {
+                        texts.put(child.getId(), shownText(child));
+                    }
+                });
+                Object name = campaign == null ? null : AssignmentTabs.call(campaign, "getName");
+                Object state = campaign == null ? null : AssignmentTabs.call(campaign, "getState");
+                Object oid = campaign == null ? null : AssignmentTabs.call(campaign, "getOid");
+                tiles.add(new CampaignTile(oid == null ? null : oid.toString(), name == null ? null : name.toString(),
+                        state == null ? null : state.toString(), texts));
+            });
+            return tiles;
+        });
+    }
+
+    @Override
+    public ViewTable certificationItems(String user, String campaignOid, int page, int pageSize) {
+        Class<? extends Page> pageClass = pageOf(CERTIFICATION_PAGES + "PageMyCertItems",
+                "Reading the certification items the GUI lists needs midPoint 4.10 or later");
+        PageParameters parameters = new PageParameters();
+        if (campaignOid != null) {
+            parameters.add(OnePageParameterEncoder.PARAMETER, campaignOid);
+        }
+        return openPage(user, "my certification items", pageClass, parameters,
+                tester -> table(tester, "certification items", page, pageSize));
+    }
+
+    private static final String HOME_PAGE = "com.evolveum.midpoint.gui.impl.page.self.dashboard.PageSelfDashboard";
+
+    /**
+     * The home page rendered as the user: the page's two lists of widgets (the statistics, the previews), each as the
+     * GUI shows it. A widget the configuration hides renders nothing, so it is listed as not visible, without texts.
+     */
+    @Override
+    public List<HomeWidget> homePage(String user) {
+        Class<? extends Page> pageClass = pageOf(HOME_PAGE, "Reading the home page needs midPoint 4.8 or later");
+        return openPage(user, "home page", pageClass, new PageParameters(), tester -> {
+            Page page = tester.getLastRenderedPage();
+            List<HomeWidget> out = new ArrayList<>();
+            for (String list : new String[] { "mainForm:statisticWidgetsPanel", "mainForm:objectCollectionViewWidgetsPanel" }) {
+                Component listView = page.get(list);
+                if (!(listView instanceof MarkupContainer)) {
+                    continue;
+                }
+                for (Component item : (MarkupContainer) listView) {
+                    Object config = item.getDefaultModelObject();
+                    if (config == null || !(item instanceof MarkupContainer)) {
+                        continue;
+                    }
+                    // the configuration's class exists on 4.8 and later only: read by its getters
+                    Object identifierValue = AssignmentTabs.call(config, "getIdentifier");
+                    String identifier = identifierValue == null ? null : identifierValue.toString();
+                    Component widget = null;
+                    for (Component child : (MarkupContainer) item) {
+                        widget = child;
+                        break;
+                    }
+                    boolean visible = widget != null && widget.isVisibleInHierarchy();
+                    if (visible && widget.getClass().getSimpleName().equals("MessagePanel")) {
+                        // the GUI shows an error message in place of a panel it cannot make: a failing widget, not a text
+                        Object panelType = AssignmentTabs.call(config, "getPanelType");
+                        throw new AssertionError("The home page cannot make the widget '" + identifier + "' of panel type '"
+                                + panelType + "' (no panel class of that name is registered, or it has no constructor of "
+                                + "(String, ObjectDetailsModels, ContainerPanelConfigurationType)): the GUI shows "
+                                + shownText(widget));
+                    }
+                    List<String> texts = new ArrayList<>();
+                    String[] value = { null };
+                    ViewTable[] table = { null };
+                    if (visible && widget instanceof MarkupContainer) {
+                        ((MarkupContainer) widget).visitChildren(Component.class, (component, visit) -> {
+                            if (!component.isVisibleInHierarchy()) {
+                                visit.dontGoDeeper();
+                                return;
+                            }
+                            if (component instanceof org.apache.wicket.extensions.markup.html.repeater.data.table.DataTable) {
+                                if (table[0] == null) {
+                                    table[0] = readTable(
+                                            (org.apache.wicket.extensions.markup.html.repeater.data.table.DataTable<?, ?>) component,
+                                            identifier);
+                                }
+                                visit.dontGoDeeper();
+                            } else if (component instanceof org.apache.wicket.markup.html.basic.Label) {
+                                String text = component.getDefaultModelObjectAsString().trim();
+                                if (!text.isEmpty()) {
+                                    texts.add(text);
+                                    if ("statisticData".equals(component.getId())) {
+                                        value[0] = text;
+                                    }
+                                }
+                            }
+                        });
+                    }
+                    Object display = AssignmentTabs.call(config, "getDisplay");
+                    Object labelValue = display == null ? null : AssignmentTabs.call(display, "getLabel");
+                    Object label = labelValue == null ? null : AssignmentTabs.call(labelValue, "getOrig");
+                    Object panelType = AssignmentTabs.call(config, "getPanelType");
+                    out.add(new HomeWidget(identifier, panelType == null ? null : panelType.toString(),
+                            label == null ? null : label.toString(), visible, texts, value[0], table[0]));
+                }
+            }
+            return out;
+        });
+    }
+
+    private static final String EXPRESSION_COLUMN =
+            "com.evolveum.midpoint.gui.impl.component.data.column.ConfigurableExpressionColumn";
+
+    /**
+     * The first table of the rendered page that has rows or columns: one page of its rows (the table's page size set
+     * and the page rendered again, as paging through it shows them: a page at a time, never the whole list), each
+     * column's header and, when it is an
+     * {@code IExportableColumn}, its value for each row, as the GUI's CSV export gets it.
+     */
+    @SuppressWarnings({ "unchecked", "rawtypes" })
+    private static ViewTable table(WicketTester tester, String viewId, int pageIndex, int pageSize) {
+        Page page = tester.getLastRenderedPage();
+        org.apache.wicket.extensions.markup.html.repeater.data.table.DataTable<?, ?> table = dataTable(page);
+        if (table == null) {
+            throw new AssertionError("The page of the view '" + viewId + "' (" + page.getClass().getSimpleName()
+                    + ") shows no table" + messages(tester));
+        }
+        long total = table.getRowCount();
+        if (pageIndex * (long) pageSize >= Math.max(total, 1)) {
+            throw new AssertionError("The view '" + viewId + "' has " + total + " rows: no page " + pageIndex + " of "
+                    + pageSize);
+        }
+        if (table.getItemsPerPage() != pageSize || pageIndex != table.getCurrentPage()) {
+            table.setItemsPerPage(pageSize);
+            table.setCurrentPage(pageIndex);
+            tester.startPage(page);
+            table = dataTable(tester.getLastRenderedPage());
+        }
+        if (table == null || table.getItemsPerPage() != pageSize || table.getCurrentPage() != pageIndex) {
+            // the GUI took back the page: reading on would return the rows of another page as these
+            throw new AssertionError("The table of the view '" + viewId + "' did not keep page " + pageIndex
+                    + " of " + pageSize + " rows" + messages(tester));
+        }
+        ViewTable read = readTable(table, viewId);
+        List<ViewColumn> viewColumns = read.columns;
+        List<ViewRow> rows = read.rows;
+        boolean[] export = {false};
+        tester.getLastRenderedPage().visitChildren(com.evolveum.midpoint.gui.api.component.button.CsvDownloadButtonPanel.class,
+                (button, visit) -> {
+                    export[0] |= button.isVisibleInHierarchy();
+                    visit.dontGoDeeper();
+                });
+        return new ViewTable(viewId, viewColumns, rows, export[0], (int) total);
+    }
+
+    /** The columns and the rows the table shows now: each column's header and value (see {@link #table}). */
+    @SuppressWarnings({ "unchecked", "rawtypes" })
+    private static ViewTable readTable(org.apache.wicket.extensions.markup.html.repeater.data.table.DataTable<?, ?> table,
+            String viewId) {
+        List<? extends org.apache.wicket.extensions.markup.html.repeater.data.table.IColumn> columns =
+                table.getColumns();
+        List<ViewColumn> viewColumns = new ArrayList<>();
+        for (org.apache.wicket.extensions.markup.html.repeater.data.table.IColumn column : columns) {
+            String header = "";
+            if (column instanceof org.apache.wicket.extensions.markup.html.repeater.data.table.AbstractColumn) {
+                org.apache.wicket.model.IModel<?> display =
+                        ((org.apache.wicket.extensions.markup.html.repeater.data.table.AbstractColumn) column)
+                                .getDisplayModel();
+                header = display == null || display.getObject() == null ? "" : display.getObject().toString();
+            }
+            // a column without a header is an icon or a button, which has no value to read
+            viewColumns.add(new ViewColumn(header,
+                    !header.isBlank() && column instanceof org.apache.wicket.extensions.markup.html.repeater.data.table.export.IExportableColumn));
+        }
+        List<ViewRow> rows = new ArrayList<>();
+        List<MarkupContainer> bodies = new ArrayList<>();
+        table.visitChildren(org.apache.wicket.markup.repeater.AbstractPageableView.class, (component, visit) -> {
+            bodies.add((MarkupContainer) component);
+            visit.stop();
+        });
+        for (MarkupContainer body : bodies) {
+            for (Component rowItem : body) {
+                org.apache.wicket.model.IModel<?> model = rowItem.getDefaultModel() instanceof org.apache.wicket.model.IModel
+                        ? (org.apache.wicket.model.IModel<?>) rowItem.getDefaultModel() : null;
+                if (model == null) {
+                    continue;
+                }
+                Object bean = model.getObject();
+                Object value = AssignmentTabs.call(bean, "getValue");
+                Object oid = value == null ? null : AssignmentTabs.call(value, "getOid");
+                Object name = value == null ? null : AssignmentTabs.call(value, "getName");
+                List<String> cells = new ArrayList<>();
+                List<Component> shown = new ArrayList<>();
+                if (rowItem instanceof MarkupContainer) {
+                    for (Component cell : (MarkupContainer) rowItem) {
+                        if (cell instanceof org.apache.wicket.markup.repeater.RepeatingView) {
+                            // the row's cells are the items of its "cells" repeater, in the columns' order
+                            for (Component item : (MarkupContainer) cell) {
+                                shown.add(item);
+                            }
+                        }
+                    }
+                }
+                for (int i = 0; i < columns.size(); i++) {
+                    org.apache.wicket.extensions.markup.html.repeater.data.table.IColumn column = columns.get(i);
+                    if (column instanceof org.apache.wicket.extensions.markup.html.repeater.data.table.export.IExportableColumn) {
+                        Object cell = ((org.apache.wicket.extensions.markup.html.repeater.data.table.export.IExportableColumn) column)
+                                .getDataModel(model).getObject();
+                        String text = cellText(cell);
+                        if (unusable(text) && i < shown.size()) {
+                            // the column's export model has no value (a panel column): what the GUI draws in the cell
+                            text = shownText(shown.get(i));
+                        }
+                        cells.add(text);
+                    } else {
+                        cells.add(null);
+                    }
+                }
+                // a row that is no object (a certification item) is named by its first value
+                String first = cells.stream().filter(c -> c != null && !c.isEmpty()).findFirst().orElse(null);
+                rows.add(new ViewRow(oid == null ? null : oid.toString(),
+                        name != null ? name.toString() : oid != null ? oid.toString() : first, cells));
+            }
+        }
+        return new ViewTable(viewId, viewColumns, rows, false, rows.size());
+    }
+
+    /** An export model's value that says nothing: none, "null", or an object's default text. */
+    private static boolean unusable(String text) {
+        return text == null || text.equals("null") || text.matches(".*@[0-9a-f]{4,}$");
+    }
+
+    /** A cell's value as text: a collection (an older GUI's multi-valued column) as its values, comma separated. */
+    private static String cellText(Object cell) {
+        if (cell == null) {
+            return "";
+        }
+        if (cell instanceof java.util.Collection) {
+            List<String> values = new ArrayList<>();
+            for (Object value : (java.util.Collection<?>) cell) {
+                values.add(cellText(value));
+            }
+            return String.join(", ", values);
+        }
+        return cell.toString();
+    }
+
+    /** The first table of the page with columns. */
+    private static org.apache.wicket.extensions.markup.html.repeater.data.table.DataTable<?, ?> dataTable(Page page) {
+        List<org.apache.wicket.extensions.markup.html.repeater.data.table.DataTable<?, ?>> found = new ArrayList<>();
+        page.visitChildren(org.apache.wicket.extensions.markup.html.repeater.data.table.DataTable.class,
+                (component, visit) -> {
+                    found.add((org.apache.wicket.extensions.markup.html.repeater.data.table.DataTable<?, ?>) component);
+                    visit.stop();
+                });
+        return found.isEmpty() ? null : found.get(0);
+    }
+
     private <T> T run(Spec spec, String what, java.util.function.Function<WicketTester, T> action) {
         String label = (spec.selfProfile ? "self-profile form of " : spec.oid == null ? "form of a new " : "form of ")
                 + spec.type.getSimpleName() + (spec.oid == null ? "" : " " + spec.oid) + ": " + what;

@@ -18,7 +18,8 @@
       in two phases: the request (#assign, with the target and the relation), then its execution (#modify).
       Its adminGuiConfiguration, which midPoint merges after the system configuration's: a "My department" view of
       the users, the managers' time zone, and the org tree's "expand all" hidden (hidden wins over visible); and
-      #usersView, which the side menu asks for the users' views.
+      #usersView, which the side menu asks for the users' views, and the read of the views' collections (4.0's
+      menu drops a view whose collection the user cannot read).
 -->
 <objects xmlns="http://midpoint.evolveum.com/xml/ns/public/common/common-3"
          xmlns:org="http://midpoint.evolveum.com/xml/ns/public/common/org-3"
@@ -175,6 +176,14 @@
                 <orgRelation>
                     <subjectRelation>org:manager</subjectRelation>
                 </orgRelation>
+            </object>
+        </authorization>
+        <authorization>
+            <name>read-view-collections</name>
+            <description>The collections of the users' views: 4.0's side menu gets a view's collection as the user, and drops the view when it cannot</description>
+            <action>http://midpoint.evolveum.com/xml/ns/public/security/authorization-model-3#read</action>
+            <object>
+                <type>ObjectCollectionType</type>
             </object>
         </authorization>
         <authorization>

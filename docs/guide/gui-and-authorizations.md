@@ -53,6 +53,69 @@ assertThat(form.canRead("emailAddress")).isTrue();
 - `collection(name)` is an object collection's list as the user sees it (a "my requests" page): the collection's
   definition read and compiled privileged, as the GUI does, its filter's expressions evaluated for the user
   (`midpoint.principalOid`), its base collection, then searched as the user.
+- `collectionView(id)` (4.0 and later; views with expression columns: 4.8; on 4.0 a user's menu lists a view only when
+  they may read the `ObjectCollectionType` of its `collectionRef`) is the list the GUI shows for an object collection view (its `identifier`
+  in the system configuration's or a role's `adminGuiConfiguration/objectCollectionViews`), **read from the page the
+  GUI renders** as the user, so the view's definition is what is tested: the page and parameters the user's side
+  menu opens the view with, its URL decided as the security filter decides it, the table's rows (every page of them,
+  in the GUI's order) and, for each column the GUI can export (a path column, an expression column, the name), the
+  value its CSV export writes (the same models, in the session's locale). A view the user's menu does not list fails
+  (with the views it lists); so does a column whose expression failed (the GUI shows the status instead of a value and
+  only logs the error; the read fails with it). Icon, checkbox and actions columns have no value: not in `columns()`,
+  and asking for one fails.
+
+  ```java
+  CollectionView people = t.actor("helpdesk").collectionView("people");
+  assertThat(people.names()).containsExactly("ann", "jack");
+  assertThat(people.row("jack").column("Full name")).isEqualTo("Jack Sparrow");   // by the column's header
+  assertThat(people.exportCsv()).startsWith("Name,Full name,Email\r\n");
+  ```
+
+  The rows are read a page of 100 at a time, as you reach them: iterate (`for (var row : people)`, `people.stream()`),
+  or ask for what you need: `count()` (no page read), `pageCount()`, `page(n)`, `rows(offset, limit)`;
+  `collectionView(id, pageSize)` sets the page size (only the first page and the one read last are kept). `rows()`, `names()`, `row(name)` and `exportCsv()` walk every page.
+
+  `exportCsv()` writes the header and the rows from the same models; it is not the GUI's export dialog (its column
+  picker and row limit). It fails, as the GUI hides its export button, for a user without the CSV export
+  authorization (`authorization-ui-3#adminCSVexport`). The user's rows are the ones their authorizations let the view's collection find, so two
+  users get different rows from one view.
+- `certificationCampaigns()` and `certificationItems([campaign])` (4.10 and later) are the GUI's "My active campaigns"
+  and "My certification items" pages as the reviewer sees them, **read from the pages the GUI renders** (a user who
+  may not open the page fails, as `canOpen` says: `jack may not open /admin/certification/myActiveCampaigns`).
+  `certificationCampaigns()` lists a tile per campaign (`names()`, `campaign(name).state()`, and the texts the tile
+  shows: `text("stage")`, `"deadline"`, `"status"`...); `certificationItems()` is the items table, read as a
+  collection view is (`names()` by the object under review, `row(name).column("Target")`, `exportCsv()`), of every
+  active campaign or of the one given by name. The page lists the items not decided yet, so an item the reviewer
+  decided leaves it. What the page shows is the test's subject: the review of items by the model (`reviews()`, `revoke`)
+  stays with [`t.certification()`](../../README.md). 4.9 and earlier have other pages and fail with "needs midPoint 4.10
+  or later".
+
+  ```java
+  assertThat(t.actor("sec-officer").certificationCampaigns().names()).containsExactly("Role assignments 1");
+  assertThat(t.actor("sec-officer").certificationItems().row("jack").column("Target")).isEqualTo("Auditor");
+  ```
+- `homePage()` (4.8 and later) is the home page ("/self/dashboard") the GUI renders for the user, with the widgets
+  their compiled GUI profile configures (`adminGuiConfiguration/homePage/widget`, merged from the system
+  configuration and their roles), **read from the page the GUI renders**: `widgetIds()` and `hiddenWidgetIds()` (the
+  configured ones the user's profile hides), and for a widget (`widget(id)`, which fails listing the shown ones) its
+  `panelType()`, `label()`, `text()` / `texts()` (what it shows), `value()` (the figure of a statistic widget) and
+  `columns()` / `rows()` (the table of a preview widget, as many rows as its `previewSize` shows). A user who may not
+  open the page fails, as `canOpen` says.
+
+  ```java
+  HomePage home = t.actor("jack").homePage();
+  assertThat(home.widgetIds()).containsExactly("peopleLink", "myAccesses");
+  assertThat(home.widget("myAccesses").rows()).extracting(r -> r.get("Name")).contains("IT department");
+  ```
+
+  A widget of the deployment's own (an add-on's Wicket panel, registered by `@PanelType` in a package midPoint scans,
+  `com.evolveum.midpoint` or `midpoint.additionalPackagesToScan`) is rendered as the GUI renders it, so its `Label`s and
+  tables are read like a built-in widget's; a `panelType` no panel is registered for fails the read, naming the widget
+  (the GUI would show an error text in its place). Something a panel draws without a `Label` or a table (a chart, an
+  image) is not read.
+
+  What a statistic widget counts is the GUI's own: on 4.8 only containers (assignments, work items...), so a widget
+  whose view lists users fails the page, and the failure names the cause.
 - `requestAccess()` / `requestAccess(forUser)` is the request-access page ("Request a role" on 4.0 and 4.4, "Request
   access" on 4.8 and later) as the user sees it (`RequestAccessPage`), **computed** as the line's GUI computes it,
   logged in as them (nothing rendered, nothing requested; a user who may not open the page fails:

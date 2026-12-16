@@ -219,6 +219,44 @@ final class GuiLineImpl implements GuiLine {
         return out;
     }
 
+    /** The side menu's items that open a collection view ({@code collectionName} parameter): the page and parameters of the one. */
+    @Override
+    @SuppressWarnings("unchecked")
+    public ViewPage viewPage(Page page, String viewId) {
+        Component sidebar = page.get("sidebarMenu");
+        if (sidebar == null) {
+            throw new IllegalStateException(page.getClass().getSimpleName() + " has no side menu");
+        }
+        List<String> views = new ArrayList<>();
+        List<ViewPage> found = new ArrayList<>();
+        for (com.evolveum.midpoint.web.component.menu.SideBarMenuItem section
+                : (List<com.evolveum.midpoint.web.component.menu.SideBarMenuItem>)
+                        ((com.evolveum.midpoint.gui.api.component.BasePanel<?>) sidebar).getModelObject()) {
+            for (com.evolveum.midpoint.web.component.menu.MainMenuItem main : section.getItems()) {
+                List<com.evolveum.midpoint.web.component.menu.BaseMenuItem> entries = new ArrayList<>(main.getItems());
+                entries.add(main);
+                for (com.evolveum.midpoint.web.component.menu.BaseMenuItem item : entries) {
+                    org.apache.wicket.request.mapper.parameter.PageParameters params = item.getParams();
+                    if (item.getPageClass() == null || params == null || params.get("collectionName").isNull()) {
+                        continue;
+                    }
+                    String id = params.get("collectionName").toString();
+                    if (!views.contains(id)) {
+                        views.add(id);
+                    }
+                    if (id.equals(viewId)) {
+                        found.add(new ViewPage((Class<? extends Page>) item.getPageClass(), params));
+                    }
+                }
+            }
+        }
+        if (found.isEmpty()) {
+            throw new IllegalArgumentException("The side menu has no collection view '" + viewId
+                    + "'; the views it lists: " + views);
+        }
+        return found.get(0);
+    }
+
     private GuiForms.MenuInfo menuEntry(com.evolveum.midpoint.web.component.menu.BaseMenuItem item,
             String targetUrl, boolean shown, String hiddenBecause, List<GuiForms.MenuInfo> subs) {
         Class<?> pageClass = item.getPageClass();

@@ -130,3 +130,22 @@ type is a Java class (`OrgType::class.java`), and the fault ends with the test, 
     fault.fired() shouldBe 1
 }
 ```
+
+What the GUI shows a user ([GUI and authorizations](gui-and-authorizations.md)) is read from the pages it renders as
+that user. A collection view is `Iterable<CollectionView.Row>` (read 100 rows a page, so a `for` loop or `forEach`
+pages by itself), and a widget's rows are maps by column header:
+
+```kotlin
+"the help desk sees the users of the view and their cost center" {
+    val people = t.actor("helpdesk").collectionView("people-costs")
+    people.names() shouldContainExactly listOf("ann", "jack")
+    people.row("jack").column("Budget code") shouldBe "BUD-IT"
+    people.rows(0, 20).map { it.name() }              // a window, without reading the rest
+}
+
+"a manager's home page shows the assignments widget" {
+    val home = t.actor("it-manager").homePage()
+    home.widgetIds() shouldContain "myAccesses"
+    home.widget("myAccesses").rows().map { it["Name"] } shouldContain "IT department"
+}
+```
