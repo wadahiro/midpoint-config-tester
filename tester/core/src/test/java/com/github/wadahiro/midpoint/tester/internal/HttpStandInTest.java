@@ -77,4 +77,61 @@ class HttpStandInTest {
         other.disconnect();
         http.clear();
     }
+
+    private static HttpURLConnection get(String url) throws Exception {
+        return (HttpURLConnection) new URL(url).openConnection(java.net.Proxy.NO_PROXY);
+    }
+
+    /** A client that retries sees the replies in order, with their headers, and the count of what it sent. */
+    @Test
+    void aSequenceAnswersInOrderThenRepeatsTheLastReply() throws Exception {
+        HttpStandIn http = HttpStandIn.get();
+        http.clear();
+        String base = System.getProperty(HttpStandIn.URL_PROPERTY);
+        http.respondSequence("GET", "/items/search", HttpStandIn.AfterLast.REPEAT, List.of(
+                new HttpStandIn.Reply(429, null, java.util.Map.of("Retry-After", "120")),
+                new HttpStandIn.Reply(200, "{\"items\":[]}", java.util.Map.of())));
+
+        HttpURLConnection first = get(base + "/items/search");
+        assertThat(first.getResponseCode()).isEqualTo(429);
+        assertThat(first.getHeaderField("Retry-After")).isEqualTo("120");
+        assertThat(get(base + "/items/search").getResponseCode()).isEqualTo(200);
+        assertThat(get(base + "/items/search").getResponseCode()).isEqualTo(200);
+        assertThat(http.count("GET", "/items/search")).isEqualTo(3);
+        assertThat(http.count("POST", "/items/search")).isZero();
+        http.clear();
+    }
+
+    @Test
+    void aSequenceThatFailsAfterItsLastReplyAnswers500() throws Exception {
+        HttpStandIn http = HttpStandIn.get();
+        http.clear();
+        String base = System.getProperty(HttpStandIn.URL_PROPERTY);
+        http.respondSequence("GET", "/once", HttpStandIn.AfterLast.FAIL,
+                List.of(new HttpStandIn.Reply(201, null, java.util.Map.of("Location", "/once/1"))));
+
+        HttpURLConnection created = get(base + "/once");
+        assertThat(created.getResponseCode()).isEqualTo(201);
+        assertThat(created.getHeaderField("Location")).isEqualTo("/once/1");
+        assertThat(get(base + "/once").getResponseCode()).isEqualTo(500);
+        http.clear();
+    }
+
+    /** A checkpoint of the test keeps the place in a sequence, so going back replays the same replies. */
+    @Test
+    void goingBackToACheckpointGoesBackInTheSequence() throws Exception {
+        HttpStandIn http = HttpStandIn.get();
+        http.clear();
+        String base = System.getProperty(HttpStandIn.URL_PROPERTY);
+        http.respondSequence("GET", "/cp", HttpStandIn.AfterLast.REPEAT, List.of(
+                new HttpStandIn.Reply(429, null, java.util.Map.of()), new HttpStandIn.Reply(200, null, java.util.Map.of())));
+        Object[] checkpoint = HttpStandIn.captureIfStarted();
+        assertThat(get(base + "/cp").getResponseCode()).isEqualTo(429);
+        assertThat(get(base + "/cp").getResponseCode()).isEqualTo(200);
+
+        HttpStandIn.restore(checkpoint);
+        assertThat(http.count("GET", "/cp")).isZero();
+        assertThat(get(base + "/cp").getResponseCode()).isEqualTo(429);
+        http.clear();
+    }
 }

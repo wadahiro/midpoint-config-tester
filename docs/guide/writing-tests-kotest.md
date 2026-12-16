@@ -103,3 +103,17 @@ kind of result are a separate test with its own assertions, as the empty departm
     t.user("e1002").hasNoAssignment("Dept Sales").hasNoAccountOn("LDAP")   // no department: no role, no account
 }
 ```
+
+The answers of the HTTP stand-in ([Environment](environment.md#http-services)) are set with `t.httpServer()`
+as in Java: Kotlin's `mapOf` gives the headers, `HttpServer.reply` makes a reply of a sequence, and `count()` is a `Long`.
+
+```kotlin
+"the search is repeated after a 429" {
+    t.httpServer().on("POST", "/items/search").respondSequence(
+        HttpServer.reply(429, null, mapOf("Retry-After" to "120")),
+        HttpServer.reply(200, json),
+    )
+    t.task("Sync items").run()
+    t.httpServer().on("POST", "/items/search").count() shouldBe 2L
+}
+```

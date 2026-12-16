@@ -11,9 +11,11 @@ import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import com.github.wadahiro.midpoint.tester.HttpRequest;
 import com.sun.net.httpserver.HttpServer;
@@ -41,23 +43,59 @@ public final class HttpStandIn {
 
     private static HttpStandIn instance;
 
+    /** One response: the status, the body (null: none) and the headers to send with them. */
+    public static final class Reply {
+        final int status;
+        final String body;
+        final Map<String, String> headers;
+
+        public Reply(int status, String body, Map<String, String> headers) {
+            this.status = status;
+            this.body = body;
+            this.headers = Collections.unmodifiableMap(new LinkedHashMap<>(headers));
+        }
+    }
+
+    /** What a sequence answers once every reply of it was given. */
+    public enum AfterLast {
+        /** The last reply again, for every further request. */
+        REPEAT,
+        /** {@value #EXHAUSTED_STATUS} with a body that says the sequence is used up, so the test notices an extra request. */
+        FAIL;
+
+        static final int EXHAUSTED_STATUS = 500;
+    }
+
     /** An answer of the test: to the requests of the method whose URL or path starts with the prefix. */
     private static final class Answer {
         final String method;
         final String prefix;
-        final int status;
-        final String body;
+        final List<Reply> replies;
+        final AfterLast after;
+        /** The requests answered so far; a sequence moves on by it. */
+        final AtomicInteger served = new AtomicInteger();
 
-        Answer(String method, String prefix, int status, String body) {
+        Answer(String method, String prefix, List<Reply> replies, AfterLast after) {
             this.method = method;
             this.prefix = prefix;
-            this.status = status;
-            this.body = body;
+            this.replies = replies;
+            this.after = after;
         }
 
         boolean matches(String method, String url, String path) {
             return this.method.equalsIgnoreCase(method)
                     && (prefix.contains("://") ? url.startsWith(prefix) : path.startsWith(prefix));
+        }
+
+        Reply next() {
+            int index = served.getAndUpdate(n -> Math.min(n + 1, replies.size()));
+            if (index < replies.size()) {
+                return replies.get(index);
+            }
+            return after == AfterLast.REPEAT ? replies.get(replies.size() - 1)
+                    : new Reply(AfterLast.EXHAUSTED_STATUS,
+                            "The tester's HTTP stand-in answered all " + replies.size() + " replies of the sequence for "
+                                    + method + " " + prefix, Map.of());
         }
     }
 
@@ -78,14 +116,18 @@ public final class HttpStandIn {
             String url = original(exchange.getRequestURI());
             requests.add(new HttpRequest(exchange.getRequestMethod(), url, exchange.getRequestHeaders(), body));
             Answer answer = answer(exchange.getRequestMethod(), url);
-            if (answer == null || answer.body == null) {
-                exchange.sendResponseHeaders(answer == null ? 200 : answer.status, -1);
+            Reply reply = answer == null ? new Reply(200, null, Map.of()) : answer.next();
+            reply.headers.forEach((name, value) -> exchange.getResponseHeaders().set(name, value));
+            if (reply.body == null) {
+                exchange.sendResponseHeaders(reply.status, -1);
             } else {
-                byte[] bytes = answer.body.getBytes(StandardCharsets.UTF_8);
-                String trimmed = answer.body.trim();
-                exchange.getResponseHeaders().set("Content-Type", trimmed.startsWith("{") || trimmed.startsWith("[")
-                        ? "application/json; charset=UTF-8" : "text/plain; charset=UTF-8");
-                exchange.sendResponseHeaders(answer.status, bytes.length);
+                byte[] bytes = reply.body.getBytes(StandardCharsets.UTF_8);
+                String trimmed = reply.body.trim();
+                if (!exchange.getResponseHeaders().containsKey("Content-Type")) {
+                    exchange.getResponseHeaders().set("Content-Type", trimmed.startsWith("{") || trimmed.startsWith("[")
+                            ? "application/json; charset=UTF-8" : "text/plain; charset=UTF-8");
+                }
+                exchange.sendResponseHeaders(reply.status, bytes.length);
                 exchange.getResponseBody().write(bytes);
             }
             exchange.close();
@@ -147,7 +189,7 @@ public final class HttpStandIn {
     /** The requests received and the answers given so far, to go back to ({@link #restore}): a checkpoint of the test. */
     static synchronized Object[] captureIfStarted() {
         return instance == null ? null
-                : new Object[] { instance.requests.size(), new ArrayList<>(instance.answers) };
+                : new Object[] { instance.requests.size(), new ArrayList<>(instance.answers), servedCounts(instance.answers) };
     }
 
     /** Back to what {@link #captureIfStarted} took: the later requests forgotten, the answers as then. */
@@ -160,8 +202,17 @@ public final class HttpStandIn {
         while (instance.requests.size() > requests) {
             instance.requests.remove(instance.requests.size() - 1);
         }
+        List<Answer> answers = (List<Answer>) captured[1];
+        int[] served = (int[]) captured[2];
+        for (int i = 0; i < answers.size(); i++) {
+            answers.get(i).served.set(served[i]);
+        }
         instance.answers.clear();
-        instance.answers.addAll((List<Answer>) captured[1]);
+        instance.answers.addAll(answers);
+    }
+
+    private static int[] servedCounts(List<Answer> answers) {
+        return answers.stream().mapToInt(a -> a.served.get()).toArray();
     }
 
     /**
@@ -170,23 +221,50 @@ public final class HttpStandIn {
      * or an array, else text; null: none), until {@link #clear()}. The last answer given for a request wins.
      */
     public void respond(String method, String prefix, int status, String body) {
+        respond(method, prefix, status, body, Map.of());
+    }
+
+    /** As {@link #respond(String, String, int, String)}, with response headers (a {@code Content-Type} given here wins). */
+    public void respond(String method, String prefix, int status, String body, Map<String, String> headers) {
+        respondSequence(method, prefix, AfterLast.REPEAT, List.of(new Reply(status, body, headers)));
+    }
+
+    /**
+     * Answers the requests that match, the first with the first reply, the second with the second..., then as
+     * {@code after} says. The count starts when the answer is given, and a later answer for the same requests wins as
+     * with {@link #respond}.
+     */
+    public void respondSequence(String method, String prefix, AfterLast after, List<Reply> replies) {
+        if (replies.isEmpty()) {
+            throw new IllegalArgumentException("A sequence of answers needs at least one reply");
+        }
         Writes.count();
-        answers.add(0, new Answer(method, prefix, status, body));
+        answers.add(0, new Answer(method, prefix, List.copyOf(replies), after));
+    }
+
+    /** How many requests of the method whose URL or path starts with the prefix arrived since {@link #clear()}. */
+    public long count(String method, String prefix) {
+        Answer matcher = new Answer(method, prefix, List.of(), AfterLast.REPEAT);
+        return requests.stream().filter(r -> matcher.matches(r.method(), r.url(), pathOf(r.url()))).count();
     }
 
     private Answer answer(String method, String url) {
-        String path;
-        try {
-            path = URI.create(url).getRawPath();
-        } catch (IllegalArgumentException e) {
-            path = url;
-        }
+        String path = pathOf(url);
         for (Answer a : answers) {
-            if (a.matches(method, url, path == null ? "" : path)) {
+            if (a.matches(method, url, path)) {
                 return a;
             }
         }
         return null;
+    }
+
+    private static String pathOf(String url) {
+        try {
+            String path = URI.create(url).getRawPath();
+            return path == null ? "" : path;
+        } catch (IllegalArgumentException e) {
+            return url;
+        }
     }
 
     /** Clears the requests and answers of the stand-in, if it was started (the runtime starts it before midPoint). */

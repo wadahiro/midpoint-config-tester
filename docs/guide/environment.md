@@ -343,6 +343,30 @@ t.httpServer().on("GET", "/ticketing/api/tickets").respond(200, "{\"id\":\"T-1\"
 is sent as JSON when it is an object or an array, else as text (null: none). The last answer given for a request
 wins; without one a request gets `200` and no body. The answers are forgotten after the test.
 
+A response may carry headers, and the answer may be a sequence, for a client that retries:
+
+```java
+t.httpServer().on("GET", "/items/1").respond(201, body, Map.of("Location", "/items/1"));
+
+// the first request gets 429, the second 200, and any further one 200 again
+t.httpServer().on("POST", "/items/search").respondSequence(
+        HttpServer.reply(429, null, Map.of("Retry-After", "120")),
+        HttpServer.reply(200, json));
+
+assertThat(t.httpServer().on("POST", "/items/search").count()).isEqualTo(2);   // the requests it got
+```
+
+`respondSequenceThenFail` answers `500` once the replies are used up, so a client that retries more often than the test
+expects fails. The count of a sequence starts when it is given; `count()` and `t.httpRequests()` start with the test.
+
+**Code that sleeps between retries.** The tester does not intercept `Thread.sleep`, and its clock (`t.clock()`) does
+not move it: a script that waits really waits. To test the wait without spending it, keep its length where the test can
+reach it: read the minimum, the cap and the maximum number of attempts from a configuration property or a
+`t.config()` override (see [writing tests](writing-tests-junit.md)) so the test sets them small, and have the script log the wait it computed
+(`log.info("retrying in {}s", seconds)`), which `t.logs().info().containing("retrying in 120s")` asserts. The rule
+itself (`max(minimum, Retry-After)`, capped) is then tested with the real `Retry-After` the stand-in sent, and only the
+sleeping is shortened.
+
 ## Other systems' databases and the scripts' environment
 
 A script may read or write another system's database over JDBC (an application's, a data warehouse's),
