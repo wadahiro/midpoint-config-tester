@@ -167,6 +167,7 @@ public class EffectsHook implements SmartInstantiationAwareBeanPostProcessor {
             boolean write = REPOSITORY_WRITES.contains(name);
             boolean read = REPOSITORY_READS.contains(name);
             if (write) {
+                injectFault(name, args);
                 String written = writtenType(args);
                 // the administrator's login at the reset follows the user and the security rows: reused only unchanged
                 LoginCache.written(written, writtenOid(args));
@@ -225,6 +226,29 @@ public class EffectsHook implements SmartInstantiationAwareBeanPostProcessor {
                     return result;
                 }
             }
+        }
+
+        /**
+         * Throws the failure a test injected ({@link Faults}) for this write, before the repository stores anything. The
+         * object's name is read only when a fault is set for its type, and not for the tester's own writes.
+         */
+        private void injectFault(String method, Object[] args) {
+            if (!Faults.any()) {
+                return;
+            }
+            Class<?> type = argument(args, Class.class);
+            PrismObject<?> added = "addObject".equals(method) ? argument(args, PrismObject.class) : null;
+            if (added != null) {
+                type = added.getCompileTimeClass();
+            }
+            List<Faults.Rule> candidates = Faults.forType(type);
+            if (candidates.isEmpty() || calledByTester()) {
+                return;
+            }
+            String written = added != null ? name(added) : nameOf(type, secondString(args));
+            Collection<?> deltas = "modifyObject".equals(method) ? argument(args, Collection.class) : null;
+            Faults.check(candidates, written, "modifyObject".equals(method) || "modifyObjectDynamically".equals(method),
+                    deltas);
         }
 
         /** The OID of the written object (the argument of a modify or delete, the object added), or null. */

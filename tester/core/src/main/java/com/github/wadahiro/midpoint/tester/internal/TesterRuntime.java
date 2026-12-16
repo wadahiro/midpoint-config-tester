@@ -658,6 +658,7 @@ public final class TesterRuntime {
         api.drivers().rejectMails(null);
         mailsRejected = null;
         HttpStandIn.clearIfStarted();
+        Faults.clearIfStarted();
     }
 
     /** Makes the SMTP server refuse the mails to the recipients the predicate accepts; null: none. */

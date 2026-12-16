@@ -71,7 +71,7 @@ From section 5 of the skill (`SKILL.md`): sources, users, focuses, GUI actors, m
     (the system configuration must reference a security policy), not `callAs`
   - a custom endpoint of the deployment (a server the tester cannot host): `t.midpoint().createBean(ServiceClass.class)`
     and `t.midpoint().invoke(label, (task, result) -> service.call(...))`; its protocol stays in the project
-  - mails `t.mails()`, HTTP `t.httpRequests()` (answers: `t.httpServer().on(method, url).respond(status, body[, headers])`, or `.respondSequence(HttpServer.reply(429, null, Map.of("Retry-After", "1")), HttpServer.reply(200, json))`; `.count()` = requests received), what scripts log `t.logs().info().containing(...)`, the audit log
+  - mails `t.mails()`, HTTP `t.httpRequests()` (answers: `t.httpServer().on(method, url).respond(status, body[, headers])`, or `.respondSequence(HttpServer.reply(429, null, Map.of("Retry-After", "1")), HttpServer.reply(200, json))`; `.count()` = requests received), a change that fails on demand `t.faults().failChangesOf(OrgType.class, name).fail()` (`.fired()`), what scripts log `t.logs().info().containing(...)`, the audit log
     `t.audit().ofType("DELETE_OBJECT").execution().target(name).single().outcome()` (a part of the test:
     `t.audit(() -> ...)`; midPoint audits to its database, so audit reports and scripts that search it work; another
     system's SQL on midPoint's own tables: `t.repositoryDatabase().rows(sql, ...)`), a mail that cannot be sent
@@ -79,3 +79,11 @@ From section 5 of the skill (`SKILL.md`): sources, users, focuses, GUI actors, m
     4.10+ sends it with `-Dmail.mime.address.strict=false`): listed, the address read leniently in `to()`/`cc()`/`from()`
     (else the header as written) and noted in `mail.unreadable()`, never failing `mails()` or a verb; failures
     `t.expectFailure(() -> ...)`
+  - code that retries on an HTTP error: answer with a sequence (`.respondSequence(reply(429, null, Map.of("Retry-After", "120")), reply(200, json))`;
+    `respondSequenceThenFail` answers 500 once the replies are used up) and assert the retries with `.count()`. A
+    `Thread.sleep` is not moved by `t.clock()`: set the wait's minimum, cap and attempts small through a property or
+    `t.config()`, have the script log the wait it computed and assert it with `t.logs()`
+  - a batch that continues after one item failed: `t.faults().failChangesOf(OrgType.class, name).fail()` fails the
+    changes of that object where midPoint writes (the code under test stays as it is), then assert the others were
+    changed, the failing one was not, and `fault.fired()`; `.item("path")` narrows it to a modification of that item
+    (not for `modifyObjectDynamically`); the fault ends with the test

@@ -267,6 +267,11 @@ public final class MidPointConfigTester {
         return new Database(deployment.repositoryJdbcUrl(), deployment.repositoryUser());
     }
 
+    /** Faults for this test: a change of one object that fails on demand ({@code t.faults().failChangesOf(OrgType.class, "x").fail()}). */
+    public Faults faults() {
+        return new Faults();
+    }
+
     /** The tester's HTTP stand-in: what it answers in this test ({@code t.httpServer().on(...).respond(...)}). */
     public HttpServer httpServer() {
         return new HttpServer();

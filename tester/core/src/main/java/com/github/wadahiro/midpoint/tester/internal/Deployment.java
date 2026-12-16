@@ -1016,7 +1016,7 @@ public final class Deployment {
         Clock clock = clock();
         return new Checkpoint(state, dbs, (Long) clockField(clock, "override"), (Long) clockField(clock, "overrideOffset"),
                 mp.drivers().mails().size(), mp.drivers().notifications().size(), LogCapture.count(),
-                HttpStandIn.captureIfStarted(), mp.testMarks(), TaskSchedules.scheduledAt(), runtime.mailsRejected());
+                HttpStandIn.captureIfStarted(), Faults.capture(), mp.testMarks(), TaskSchedules.scheduledAt(), runtime.mailsRejected());
     }
 
     /**
@@ -1041,6 +1041,7 @@ public final class Deployment {
         runtime.rejectMails(checkpoint.mailsRejected);
         LogCapture.keep(checkpoint.logs);
         HttpStandIn.restore(checkpoint.http);
+        Faults.restore(checkpoint.faults);
         mp.restoreTestMarks(checkpoint.marks);
         runtime.takeJournal();
     }

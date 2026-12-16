@@ -117,3 +117,16 @@ as in Java: Kotlin's `mapOf` gives the headers, `HttpServer.reply` makes a reply
     t.httpServer().on("POST", "/items/search").count() shouldBe 2L
 }
 ```
+
+A change that fails on demand ([Faults](environment.md#faults-a-change-that-fails-on-demand)) is set the same way; the
+type is a Java class (`OrgType::class.java`), and the fault ends with the test, or with the container's checkpoint:
+
+```kotlin
+"the other orgs are updated although one fails" {
+    val fault = t.faults().failChangesOf(OrgType::class.java, "target-org").fail()
+    t.task("Update orgs").run()
+    t.org("other-org").hasItem("costCenter", "CC2")
+    t.org("target-org").hasItem("costCenter", "CC1")
+    fault.fired() shouldBe 1
+}
+```

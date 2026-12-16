@@ -367,6 +367,37 @@ reach it: read the minimum, the cap and the maximum number of attempts from a co
 itself (`max(minimum, Retry-After)`, capped) is then tested with the real `Retry-After` the stand-in sent, and only the
 sleeping is shortened.
 
+## Faults: a change that fails on demand
+
+With a correct configuration a change to one object does not fail, so the failure path of a batch script (one item
+fails, the rest continues, the task fails at the end) is never run. `t.faults()` makes the changes of one object fail,
+without touching the code under test:
+
+```java
+Faults.Fault fault = t.faults().failChangesOf(OrgType.class, "target-org").fail();
+t.task("Update orgs").run();
+t.org("other-org").hasItem("costCenter", "CC2");              // the objects after it were changed
+t.org("target-org").hasItem("costCenter", "CC1");             // the failing one is as it was
+assertThat(fault.fired()).isEqualTo(1);
+```
+
+```kotlin
+val fault = t.faults().failChangesOf(OrgType::class.java, "target-org").fail()
+```
+
+- The write fails where midPoint writes to its repository, before anything is stored, so a script's `modifyObject`, a
+  recomputation and a task meet the same exception. `fail()` throws a `SystemException("Injected fault: ...")`;
+  `with(exception)` throws the `RuntimeException` you give.
+- `failChangesOf(type, name)` takes the add, modify and delete of the objects of the type (a subtype too) with that name;
+  a null name takes every object of the type. `.item("extension/someItem")` narrows it to the modifications of that
+  item, something inside it or the container that holds it (local names, as in `replace(...)`); it is not checked for the
+  modifications midPoint computes while writing (tasks' and certification's own bookkeeping).
+- midPoint's record of the failure on the object (`operationExecution`) is not failed, so a failed change counts once.
+- `fired()` is how many writes the fault failed; `remove()` takes it away. Faults are forgotten after the test and go back
+  with a checkpoint, as the HTTP stand-in's answers do. The tester's own writes (`t.raw()`, setting up) are never failed.
+- Whether the task ends as failed is what the script does with its failures: `t.task(...).run()` reports it as for any
+  failing task, and what the script logged is in `t.logs()`.
+
 ## Other systems' databases and the scripts' environment
 
 A script may read or write another system's database over JDBC (an application's, a data warehouse's),
