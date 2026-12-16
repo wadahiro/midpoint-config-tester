@@ -629,13 +629,8 @@ final class GuiFormsImpl implements GuiForms {
         ViewTable read = readTable(table, viewId);
         List<ViewColumn> viewColumns = read.columns;
         List<ViewRow> rows = read.rows;
-        boolean[] export = {false};
-        tester.getLastRenderedPage().visitChildren(com.evolveum.midpoint.gui.api.component.button.CsvDownloadButtonPanel.class,
-                (button, visit) -> {
-                    export[0] |= button.isVisibleInHierarchy();
-                    visit.dontGoDeeper();
-                });
-        return new ViewTable(viewId, viewColumns, rows, export[0], (int) total);
+        boolean exportable = exportButtonShown(tester.getLastRenderedPage());
+        return new ViewTable(viewId, viewColumns, rows, exportable, (int) total);
     }
 
     /** The columns and the rows the table shows now: each column's header and value (see {@link #table}). */
@@ -728,6 +723,29 @@ final class GuiFormsImpl implements GuiForms {
             return String.join(", ", values);
         }
         return cell.toString();
+    }
+
+    private static final String CSV_BUTTON = "com.evolveum.midpoint.gui.api.component.button.CsvDownloadButtonPanel";
+
+    /**
+     * Whether the GUI shows the user the CSV export button of the list (the user holds {@code #adminCSVexport}). A
+     * line whose GUI has no such button class (it moved or was renamed) cannot say: the export is then not refused.
+     */
+    private static boolean exportButtonShown(Page page) {
+        Class<?> button;
+        try {
+            button = Class.forName(CSV_BUTTON, false, GuiFormsImpl.class.getClassLoader());
+        } catch (ClassNotFoundException e) {
+            return true;
+        }
+        boolean[] shown = { false };
+        page.visitChildren(Component.class, (component, visit) -> {
+            if (button.isInstance(component)) {
+                shown[0] |= component.isVisibleInHierarchy();
+                visit.dontGoDeeper();
+            }
+        });
+        return shown[0];
     }
 
     /** The first table of the page with columns. */
