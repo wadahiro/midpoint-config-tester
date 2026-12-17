@@ -176,6 +176,24 @@
                     <cssClass>col-12 col-xxl-6</cssClass>
                 </display>
                 <displayOrder>10</displayOrder>
+                <action>
+                    <identifier>viewAll</identifier>
+                    <display>
+                        <label>
+                            <orig>View all</orig>
+                            <translation>
+                                <key>PageSelfDashboard.button.viewAll</key>
+                            </translation>
+                        </label>
+                        <icon>
+                            <cssClass>fa fa-search</cssClass>
+                        </icon>
+                    </display>
+                    <target>
+                        <targetUrl>/self/profile/user</targetUrl>
+                        <panelIdentifier>allAssignments</panelIdentifier>
+                    </target>
+                </action>
                 <panelType>allAssignments</panelType>
                 <previewSize>5</previewSize>
             </widget>

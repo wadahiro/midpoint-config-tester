@@ -116,7 +116,7 @@ public final class SelfCredentialsPage {
     }
 
     private GuiForms gui() {
-        return GuiForms.of(tester.deployment().api());
+        return tester.guiFormsOf(user);
     }
 
     private GuiForms.CredentialsSpec spec() {

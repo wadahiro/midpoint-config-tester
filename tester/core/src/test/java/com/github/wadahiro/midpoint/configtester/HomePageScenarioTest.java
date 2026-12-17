@@ -83,6 +83,73 @@ class HomePageScenarioTest {
                 admin.segments().values().stream().mapToInt(Integer::parseInt).sum()));
     }
 
+    /**
+     * The "View all" at the bottom of a list widget is an action of the widget's configuration the GUI draws as a
+     * button: its label and where it leads are read from what the page drew.
+     */
+    @Test
+    void theViewAllLinkOfAWidgetLeadsWhereItsConfigurationSays(MidPointConfigTester t) {
+        HomePage home = t.actor("jack").homePage();
+
+        HomePage.Link accesses = home.widget("myAccesses").link();
+        assertThat(accesses.label()).isEqualTo("View all");
+        assertThat(accesses.targetUrl()).isEqualTo("/self/profile/user");
+        assertThat(accesses.panelId()).isEqualTo("allAssignments");
+        assertThat(accesses.url()).isEqualTo("/self/profile/user?panelId=allAssignments");
+        // a link widget's own link
+        assertThat(home.widget("peopleLink").links()).extracting(HomePage.Link::url).contains("/admin/users");
+        // a widget without the action
+        assertThat(home.widget("greeting").links()).isEmpty();
+        assertThatThrownBy(() -> home.widget("greeting").link()).isInstanceOf(AssertionError.class)
+                .hasMessageContaining("'greeting' draws 0 links, not one");
+        // by the identifier the configuration gives the action
+        assertThat(home.widget("myAccesses").link("viewAll").url()).isEqualTo(accesses.url());
+        assertThatThrownBy(() -> home.widget("myAccesses").link("seeAll")).isInstanceOf(AssertionError.class)
+                .hasMessageContaining("draws 0 links 'seeAll'").hasMessageContaining("viewAll");
+    }
+
+    /**
+     * Whether the user may go where a link leads is {@code canOpen} of it, decided as the GUI's security filter decides
+     * the page: the widget's link is shown by the widget's configuration, the page is allowed by the user's authorizations.
+     */
+    @Test
+    void theUserMayOrMayNotOpenWhereALinkLeads(MidPointConfigTester t) {
+        // the widget shows the link to whoever sees it; whether the page it leads to opens is their authorization
+        HomePage.Link jacksPeople = t.actor("jack").homePage().widget("peopleLink").link();
+        assertThat(jacksPeople.targetUrl()).isEqualTo("/admin/users");
+        assertThat(t.actor("jack").canOpen(jacksPeople)).isFalse();
+        assertThat(t.actor(Users.IT_MANAGER).canOpen(jacksPeople)).isTrue();
+        assertThat(t.actor("administrator").canOpen(jacksPeople)).isTrue();
+        // the parameters of a link (panelId) are not part of the page's address
+        HomePage.Link own = t.actor("jack").homePage().widget("myAccesses").link();
+        assertThat(own.url()).contains("?panelId=");
+        assertThat(t.actor("jack").canOpen(own)).isTrue();
+        // a link to another site has no page of the GUI to decide
+        assertThatThrownBy(() -> t.actor("jack").canOpen(external(t)))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("outside midPoint's GUI");
+    }
+
+    private static HomePage.Link external(MidPointConfigTester t) {
+        return new HomePage.Link(new com.github.wadahiro.midpoint.tester.internal.GuiForms.WidgetLink("out", "Out",
+                "https://servicedesk.example.com", null, null, null));
+    }
+
+    /** The GUI is rendered in the language set for the user: the labels follow it, another user's do not. */
+    @Test
+    void theGuiIsRenderedInTheLanguageOfTheUser(MidPointConfigTester t) {
+        HomePage japanese = t.actor("jack").locale(java.util.Locale.JAPANESE).homePage();
+        assertThat(japanese.widget("myAccesses").link().label()).isEqualTo("すべて表示");
+        assertThat(japanese.widget("myAccesses").link().url()).isEqualTo("/self/profile/user?panelId=allAssignments");
+        // the user's, so it holds for the next t.actor of the test
+        assertThat(t.actor("jack").locale()).isEqualTo(java.util.Locale.JAPANESE);
+        assertThat(t.actor("jack").homePage().widget("myAccesses").link().label()).isEqualTo("すべて表示");
+        // another user's GUI is in the JVM's language
+        assertThat(t.actor("administrator").homePage().widget("myAccesses").link().label()).isEqualTo("View all");
+        // and back
+        assertThat(t.actor("jack").locale((java.util.Locale) null).homePage().widget("myAccesses").link().label())
+                .isEqualTo("View all");
+    }
+
     @Test
     void aWidgetWithoutAChartHasNone(MidPointConfigTester t) {
         HomePage home = t.actor("jack").homePage();

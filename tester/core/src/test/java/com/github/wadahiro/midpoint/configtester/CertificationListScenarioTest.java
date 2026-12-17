@@ -188,6 +188,19 @@ class CertificationListScenarioTest {
                 .contains("jack,").doesNotContain("role-owner,");
     }
 
+    /** The language set for the user is the page's: the column headers are midPoint's translations for it. */
+    @Test
+    void theHeadersAreInTheLanguageOfTheReviewer(MidPointConfigTester t) {
+        t.user(Users.JACK).assign(Roles.AUDITOR);
+        t.certification(CertificationDefinitions.ROLE_ASSIGNMENTS).start();
+
+        assertThat(t.actor(Users.SEC_OFFICER).certificationItems().columns()).contains("Response");
+        CollectionView japanese = t.actor(Users.SEC_OFFICER).locale("ja").certificationItems();
+        assertThat(japanese.columns()).doesNotContain("Response").hasSameSizeAs(
+                t.actor(Users.SEC_OFFICER).locale((java.util.Locale) null).certificationItems().columns());
+        assertThat(japanese.names()).containsExactly("jack");
+    }
+
     /** The page lists the items not decided yet: what the reviewer decided leaves it. */
     @Test
     void aDecidedItemLeavesTheList(MidPointConfigTester t) {

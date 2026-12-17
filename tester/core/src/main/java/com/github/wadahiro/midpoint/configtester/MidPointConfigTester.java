@@ -408,6 +408,27 @@ public final class MidPointConfigTester {
         return new Actor(this, user);
     }
 
+    /** The language the GUI is rendered in for the user, set by {@link Actor#locale(java.util.Locale)}; null: the JVM's. */
+    private final java.util.Map<String, java.util.Locale> guiLocales = new java.util.concurrent.ConcurrentHashMap<>();
+
+    void guiLocale(String user, java.util.Locale locale) {
+        if (locale == null) {
+            guiLocales.remove(user == null ? "administrator" : user);
+        } else {
+            guiLocales.put(user == null ? "administrator" : user, locale);
+        }
+    }
+
+    /** The language of the user's GUI in this test; null: the JVM's. */
+    java.util.Locale guiLocale(String user) {
+        return guiLocales.get(user == null ? "administrator" : user);
+    }
+
+    /** The forms of the deployment's GUI rendered in the user's language. */
+    com.github.wadahiro.midpoint.tester.internal.GuiForms guiFormsOf(String user) {
+        return com.github.wadahiro.midpoint.tester.internal.GuiForms.of(deployment().api()).inLocale(guiLocale(user));
+    }
+
     /**
      * The open approval work items, read as the administrator, to narrow ({@code assignedTo}, {@code forRole}...) and
      * decide; those a user sees in their "My work items": {@link Actor#workItems()}.

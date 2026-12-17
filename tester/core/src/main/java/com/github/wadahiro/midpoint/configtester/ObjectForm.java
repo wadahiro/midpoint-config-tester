@@ -129,7 +129,7 @@ public abstract class ObjectForm {
     }
 
     GuiForms gui() {
-        return GuiForms.of(tester.deployment().api());
+        return tester.guiFormsOf(user);
     }
 
     static String oidOf(MidPoint api, Class<? extends ObjectType> type, String nameOrOid) {

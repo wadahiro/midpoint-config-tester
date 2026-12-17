@@ -58,6 +58,28 @@ public final class Actor {
     }
 
     /**
+     * Sets the language the GUI is rendered in for this user, for the rest of the test: the labels, the column headers,
+     * the widgets' texts and the messages are those midPoint's translations give for it ({@code Locale.JAPANESE}).
+     * Without it the JVM's locale is used. It is the user's, so it holds for every {@code t.actor(name)} of the test,
+     * and for their forms. Returns this actor: {@code t.actor("jack").locale(Locale.JAPANESE).homePage()}.
+     */
+    public Actor locale(java.util.Locale locale) {
+        tester.guiLocale(name, locale);
+        return this;
+    }
+
+    /** {@link #locale(java.util.Locale)} by language tag ({@code "ja"}, {@code "pt-BR"}). */
+    public Actor locale(String languageTag) {
+        return locale(java.util.Locale.forLanguageTag(languageTag));
+    }
+
+    /** The language the user's GUI is rendered in: the one set, else the JVM's. */
+    public java.util.Locale locale() {
+        java.util.Locale set = tester.guiLocale(name);
+        return set == null ? java.util.Locale.getDefault() : set;
+    }
+
+    /**
      * Changes the focus as the actor, as they save its form in the GUI ({@link Modification}): through the model with
      * the actor logged in, request and execution phase, in {@link MidPointConfigTester#GUI_CHANNEL}. midPoint refusing
      * it (no authorization, a policy rule's violation) fails the call: {@link MidPointConfigTester#expectFailure}.
@@ -171,7 +193,7 @@ public final class Actor {
     public CollectionView collectionView(String viewId, int pageSize) {
         explainAuthorizations();
         return new CollectionView(name, pageSize, (page, size) ->
-                com.github.wadahiro.midpoint.tester.internal.GuiForms.of(tester.deployment().api())
+                tester.guiFormsOf(name)
                         .collectionView(name, viewId, page, size));
     }
 
@@ -181,7 +203,7 @@ public final class Actor {
      */
     public HomePage homePage() {
         explainAuthorizations();
-        return new HomePage(name, com.github.wadahiro.midpoint.tester.internal.GuiForms.of(tester.deployment().api())
+        return new HomePage(name, tester.guiFormsOf(name)
                 .homePage(name));
     }
 
@@ -192,7 +214,7 @@ public final class Actor {
     public CertificationCampaigns certificationCampaigns() {
         explainAuthorizations();
         return new CertificationCampaigns(name,
-                com.github.wadahiro.midpoint.tester.internal.GuiForms.of(tester.deployment().api())
+                tester.guiFormsOf(name)
                         .certificationCampaigns(name));
     }
 
@@ -245,8 +267,29 @@ public final class Actor {
         String filter = anyResponse ? com.github.wadahiro.midpoint.tester.internal.GuiForms.ANY_RESPONSE
                 : response == null ? null : response.name();
         return new CollectionView(name, CollectionView.PAGE_SIZE, (page, size) ->
-                com.github.wadahiro.midpoint.tester.internal.GuiForms.of(tester.deployment().api())
+                tester.guiFormsOf(name)
                         .certificationItems(name, oid, filter, page, size));
+    }
+
+    /**
+     * Whether the user may open the page a home page's link leads to ({@link HomePage.Widget#link()}), as
+     * {@link #canOpen(String...)} decides it by the link's target URL (its parameters, {@code panelId}, are not part of
+     * the page's address). A link to another site, or to a page class, has no GUI page to decide: it fails.
+     * {@code assertThat(t.actor("jack").canOpen(t.actor("jack").homePage().widget("myAccesses").link())).isTrue()}.
+     */
+    public boolean canOpen(HomePage.Link link) {
+        String url = link.targetUrl();
+        if (url == null || url.isEmpty()) {
+            throw new IllegalArgumentException("The link '" + link.id() + "' leads to " + (link.pageClass() == null
+                    ? "nowhere" : "the page class " + link.pageClass() + ", which has no URL here")
+                    + ": there is no page to decide");
+        }
+        if (!url.startsWith("/")) {
+            throw new IllegalArgumentException("The link '" + link.id() + "' leads to " + url
+                    + ", outside midPoint's GUI: there is no page to decide");
+        }
+        int query = url.indexOf('?');
+        return canOpen(query < 0 ? url : url.substring(0, query));
     }
 
     /** Whether a search by the user finds the object ({@code #search} or {@code #read}): the GUI's lists show it. */
@@ -388,7 +431,7 @@ public final class Actor {
     public SideMenu sideMenu() {
         explainAuthorizations();
         SideMenu menu = new SideMenu(tester, this,
-                com.github.wadahiro.midpoint.tester.internal.GuiForms.of(tester.deployment().api()).menu(name));
+                tester.guiFormsOf(name).menu(name));
         tester.read("side menu of " + name, menu::toString);
         return menu;
     }

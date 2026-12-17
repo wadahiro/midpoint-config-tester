@@ -117,13 +117,22 @@ assertThat(form.canRead("emailAddress")).isTrue();
   assertThat(reviewer.certificationItemsAnyResponse().row("jack").column("Response")).isEqualTo("Accept");
   assertThat(reviewer.certificationItems(AccessCertificationResponseType.ACCEPT).names()).containsExactly("jack");
   ```
+- **The language of the GUI** is the JVM's unless the actor has one: `t.actor("jack").locale(Locale.JAPANESE)` (or
+  `locale("ja")`) sets the language of that user's GUI for the rest of the test, for every read and form of the user
+  (the labels, the column headers, the widgets' texts and the messages are midPoint's translations for it), and
+  returns the actor: `t.actor("jack").locale("ja").homePage().widget("myAccesses").link().label()` is
+  "すべて表示". It is the user's, so it holds for the next `t.actor("jack")` of the test, and `locale(null)` goes back
+  to the JVM's. A user's own language is not read from their profile (`preferredLanguage`, `locale`): the test says it.
+  `actor.locale()` is the one in effect. Only the GUI reads (this page's, `collectionView`, the forms, the credentials
+  page, the side menu) follow it; the model's own messages and notifications do not.
 - `homePage()` (4.8 and later) is the home page ("/self/dashboard") the GUI renders for the user, with the widgets
   their compiled GUI profile configures (`adminGuiConfiguration/homePage/widget`, merged from the system
   configuration and their roles), **read from the page the GUI renders**: `widgetIds()` and `hiddenWidgetIds()` (the
   configured ones the user's profile hides), and for a widget (`widget(id)`, which fails listing the shown ones) its
   `panelType()`, `label()`, `text()` / `texts()` (what it shows), `value()` (the figure of a statistic widget),
   `columns()` / `rows()` (the table of a preview widget, as many rows as its `previewSize` shows) and `chart()` /
-  `charts()` (the chart it draws). A user who may not open the page fails, as `canOpen` says.
+  `charts()` (the chart it draws) and `links()` / `link()` (its links). A user who may not open the page fails, as
+  `canOpen` says.
 
   ```java
   HomePage home = t.actor("jack").homePage();
@@ -137,6 +146,26 @@ assertThat(form.canRead("emailAddress")).isTrue();
     is read from what the GUI draws in the cell). Only the first table of the widget is read, and a preview only as
     many rows as it shows; a list read whole is `collectionView(id)`. Two columns with the same header keep the
     value of the last.
+  - **The links** of a widget are the actions of its configuration the GUI drew as a button or a link: the "View all"
+    at the bottom of a list widget (midPoint's own widgets name the action `viewAll`), a link widget's own link: `link()` is the widget's one link, whatever
+    its name, `link(identifier)` the one the configuration names so, `links()` all of them. A link has the `label()` the GUI shows (in the actor's language), and where it
+    leads: `targetUrl()` ("/admin/myWorkItems"), `panelId()`, `collectionId()`, `pageClass()`, and `url()`, the address
+    the GUI sends the user to (the target URL with `panelId` and `collectionId` as parameters; midPoint's context path
+    is not in it). An action the GUI did not draw (a widget without it, one the user may not see) is not a link, and
+    `link()` fails listing the widget's links. The GUI takes the address from the configuration: the test asserts
+    what the widget leads to, not that the page behind it opens (`canOpen` is that).
+
+    Whether the user may go where a link leads is `t.actor(user).canOpen(link)`: the page the link's target URL names is
+    decided as `canOpen(url)` decides it (the parameters are not part of the address), so a widget that shows a link
+    to a page its user may not open is found. A link to another site, or to a page class, has no page of the GUI to
+    decide and fails.
+
+    ```java
+    HomePage.Link link = t.actor("jack").homePage().widget("myAccesses").link();
+    assertThat(link.url()).isEqualTo("/self/profile/user?panelId=allAssignments");
+    assertThat(t.actor("jack").canOpen(link)).isTrue();
+    assertThat(t.actor("jack").canOpen(t.actor("jack").homePage().widget("peopleLink").link())).isFalse();
+    ```
   - **The chart** of a widget is a Chart.js panel (`ChartJsPanel`: the doughnut of the campaigns widget of 4.10), whose
     canvas has no text, so it is read from the configuration the panel draws: `chart().type()` ("doughnut", "pie",
     "bar"...), `title()` and `value()` (the texts the panel shows beside it, as `ChartedHeaderDto` has them),

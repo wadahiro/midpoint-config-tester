@@ -529,9 +529,11 @@ public interface GuiForms {
         public final String value;
         public final ViewTable table;
         public final List<WidgetChart> charts;
+        public final List<WidgetLink> links;
 
         public HomeWidget(String identifier, String panelType, String label, boolean visible, List<String> texts,
-                String value, ViewTable table, List<WidgetChart> charts) {
+                String value, ViewTable table, List<WidgetChart> charts, List<WidgetLink> links) {
+            this.links = Collections.unmodifiableList(new ArrayList<>(links));
             this.identifier = identifier;
             this.panelType = panelType;
             this.label = label;
@@ -540,6 +542,29 @@ public interface GuiForms {
             this.value = value;
             this.table = table;
             this.charts = Collections.unmodifiableList(new ArrayList<>(charts));
+        }
+    }
+
+    /**
+     * A link or button a widget shows (its "View all" at the bottom, a link widget's own link): an action of the widget's
+     * configuration the GUI drew, with where it leads.
+     */
+    final class WidgetLink {
+        public final String identifier;
+        public final String label;
+        public final String targetUrl;
+        public final String pageClass;
+        public final String panelIdentifier;
+        public final String collectionIdentifier;
+
+        public WidgetLink(String identifier, String label, String targetUrl, String pageClass, String panelIdentifier,
+                String collectionIdentifier) {
+            this.identifier = identifier;
+            this.label = label;
+            this.targetUrl = targetUrl;
+            this.pageClass = pageClass;
+            this.panelIdentifier = panelIdentifier;
+            this.collectionIdentifier = collectionIdentifier;
         }
     }
 
@@ -622,6 +647,42 @@ public interface GuiForms {
 
     /** The page opened, its Assignments tab (or Inducements tab) opened on its "All" sub-panel: its rows. */
     Rows rows(Spec spec, boolean inducements);
+
+    /** The language of the GUI the call being made renders (null: the JVM's locale); set by {@link #inLocale}. */
+    ThreadLocal<java.util.Locale> LOCALE = new ThreadLocal<>();
+
+    /** The locale the GUI is rendered in for the call being made: the one {@link #inLocale} gave, else the JVM's. */
+    static java.util.Locale locale() {
+        java.util.Locale locale = LOCALE.get();
+        return locale == null ? java.util.Locale.getDefault() : locale;
+    }
+
+    /**
+     * These forms with the GUI rendered in the locale (null: the JVM's): every call sets the session's language, so the
+     * labels, the headers and the messages are those midPoint's translations give for it.
+     */
+    default GuiForms inLocale(java.util.Locale locale) {
+        if (locale == null) {
+            return this;
+        }
+        GuiForms forms = this;
+        return (GuiForms) java.lang.reflect.Proxy.newProxyInstance(GuiForms.class.getClassLoader(),
+                new Class<?>[] { GuiForms.class }, (proxy, method, args) -> {
+                    java.util.Locale before = LOCALE.get();
+                    LOCALE.set(locale);
+                    try {
+                        return method.invoke(forms, args);
+                    } catch (java.lang.reflect.InvocationTargetException e) {
+                        throw e.getCause();
+                    } finally {
+                        if (before == null) {
+                            LOCALE.remove();
+                        } else {
+                            LOCALE.set(before);
+                        }
+                    }
+                });
+    }
 
     /** The forms of the deployment's midPoint (one per runtime). */
     static GuiForms of(com.github.wadahiro.midpoint.tester.MidPoint api) {

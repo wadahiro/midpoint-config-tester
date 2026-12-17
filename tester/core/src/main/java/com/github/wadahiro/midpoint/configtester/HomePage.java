@@ -140,6 +140,38 @@ public final class HomePage {
             return widget.charts.stream().map(Chart::new).collect(Collectors.toList());
         }
 
+        /**
+         * The links the widget shows: the "View all" at the bottom of a list widget, a link widget's own link, each an
+         * action of the widget's configuration as the GUI drew it (an action the user may not use is not drawn). Empty
+         * when the widget has none.
+         */
+        public List<Link> links() {
+            return widget.links.stream().map(Link::new).collect(Collectors.toList());
+        }
+
+        /**
+         * The widget's link of the action's identifier (the name its configuration gives the action: midPoint's own
+         * widgets name it "viewAll", a custom widget's is its own); fails listing the links when there is not one.
+         */
+        public Link link(String identifier) {
+            List<Link> found = links().stream().filter(l -> identifier.equals(l.id())).collect(Collectors.toList());
+            if (found.size() != 1) {
+                throw new AssertionError("The widget '" + id() + "' draws " + found.size() + " links '" + identifier
+                        + "'; its links: " + links());
+            }
+            return found.get(0);
+        }
+
+        /** The widget's one link, whatever its identifier or label; fails when it has none, or several (then use {@link #links()}). */
+        public Link link() {
+            List<Link> all = links();
+            if (all.size() != 1) {
+                throw new AssertionError("The widget '" + id() + "' draws " + all.size() + " links, not one; its links: "
+                        + all);
+            }
+            return all.get(0);
+        }
+
         /** The widget's one chart; fails when it has none, or several (then use {@link #charts()}). */
         public Chart chart() {
             List<Chart> charts = charts();
@@ -154,6 +186,70 @@ public final class HomePage {
         @Override
         public String toString() {
             return id() + (shown() ? "" : " (hidden)") + texts();
+        }
+    }
+
+    /**
+     * A link of a widget (a list widget's "View all", a link widget's link): an action of the widget's configuration with the label the GUI shows for it
+     * (in the actor's language) and where it leads. {@link #url()} is the address the GUI sends the user to when they
+     * click it, as the GUI builds it: the target URL, with the panel and the collection the action names as the
+     * {@code panelId} and {@code collectionId} parameters (midPoint's context path is not in it).
+     */
+    public static final class Link {
+        private final GuiForms.WidgetLink link;
+
+        /** For tests of the tester itself. */
+        Link(GuiForms.WidgetLink link) {
+            this.link = link;
+        }
+
+        /** The action's identifier ("viewAll"). */
+        public String id() {
+            return link.identifier;
+        }
+
+        /** The label the GUI shows (null: it has none). */
+        public String label() {
+            return link.label;
+        }
+
+        /** The target URL of the configuration ("/admin/myWorkItems"; null: the action leads to a page class). */
+        public String targetUrl() {
+            return link.targetUrl;
+        }
+
+        /** The page class the action leads to (null: it leads to a URL). */
+        public String pageClass() {
+            return link.pageClass;
+        }
+
+        /** The panel of the page the action opens (the {@code panelId} parameter); null: none. */
+        public String panelId() {
+            return link.panelIdentifier;
+        }
+
+        /** The collection the action opens ({@code collectionId}); null: none. */
+        public String collectionId() {
+            return link.collectionIdentifier;
+        }
+
+        /** The address the GUI sends the user to: the target URL with its {@code panelId} and {@code collectionId}. */
+        public String url() {
+            StringBuilder out = new StringBuilder(link.targetUrl == null ? "" : link.targetUrl);
+            String separator = out.indexOf("?") < 0 ? "?" : "&";
+            if (link.panelIdentifier != null && !link.panelIdentifier.isEmpty()) {
+                out.append(separator).append("panelId=").append(link.panelIdentifier);
+                separator = "&";
+            }
+            if (link.collectionIdentifier != null && !link.collectionIdentifier.isEmpty()) {
+                out.append(separator).append("collectionId=").append(link.collectionIdentifier);
+            }
+            return out.toString();
+        }
+
+        @Override
+        public String toString() {
+            return id() + " '" + label() + "' -> " + url();
         }
     }
 

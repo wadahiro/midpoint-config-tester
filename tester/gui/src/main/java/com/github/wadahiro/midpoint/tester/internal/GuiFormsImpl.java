@@ -316,7 +316,7 @@ final class GuiFormsImpl implements GuiForms {
         return mp.queryAs(user, null, "side menu of " + (user == null ? "the administrator" : user),
                 (task, result) -> {
                     WicketTester tester = new WicketTester(app, initializer.getServletContext(), false);
-                    tester.getSession().setLocale(Locale.getDefault());
+                    tester.getSession().setLocale(GuiForms.locale());
                     tester.startPage(com.evolveum.midpoint.web.page.error.PageError.class);
                     return LINE.sideMenu(tester.getLastRenderedPage());
                 });
@@ -334,7 +334,7 @@ final class GuiFormsImpl implements GuiForms {
         return mp.queryAs(user, null, "collection view " + viewId + " of " + (user == null ? "the administrator" : user),
                 (task, result) -> {
                     WicketTester tester = new WicketTester(app, initializer.getServletContext(), false);
-                    tester.getSession().setLocale(Locale.getDefault());
+                    tester.getSession().setLocale(GuiForms.locale());
                     tester.startPage(com.evolveum.midpoint.web.page.error.PageError.class);
                     GuiLine.ViewPage view = LINE.viewPage(tester.getLastRenderedPage(), viewId);
                     decide(view.page, LINE.mountUrl(view.page), user);
@@ -390,7 +390,7 @@ final class GuiFormsImpl implements GuiForms {
         MidPointApplication app = application(mp);
         return mp.queryAs(user, null, what + " of " + (user == null ? "the administrator" : user), (task, result) -> {
             WicketTester tester = new WicketTester(app, initializer.getServletContext(), false);
-            tester.getSession().setLocale(Locale.getDefault());
+            tester.getSession().setLocale(GuiForms.locale());
             decide(pageClass, LINE.mountUrl(pageClass), user);
             // the GUI answers an exception with its error page: the cause is what the test needs to see
             Throwable[] failure = { null };
@@ -579,6 +579,9 @@ final class GuiFormsImpl implements GuiForms {
     @Override
     public List<HomeWidget> homePage(String user) {
         Class<? extends Page> pageClass = pageOf(HOME_PAGE, "Reading the home page needs midPoint 4.8 or later");
+        Locale locale = GuiForms.locale();
+        com.evolveum.midpoint.common.LocalizationService localization =
+                mp.bean(com.evolveum.midpoint.common.LocalizationService.class);
         return openPage(user, "home page", pageClass, new PageParameters(), tester -> {
             Page page = tester.getLastRenderedPage();
             List<HomeWidget> out = new ArrayList<>();
@@ -613,12 +616,17 @@ final class GuiFormsImpl implements GuiForms {
                     String[] value = { null };
                     ViewTable[] table = { null };
                     List<WidgetChart> charts = new ArrayList<>();
+                    List<Object> actions = new ArrayList<>();
                     Map<String, String> chartTexts = new LinkedHashMap<>();
                     if (visible && widget instanceof MarkupContainer) {
                         ((MarkupContainer) widget).visitChildren(Component.class, (component, visit) -> {
                             if (!component.isVisibleInHierarchy()) {
                                 visit.dontGoDeeper();
                                 return;
+                            }
+                            Object action = drawnAction(component);
+                            if (action != null && actions.stream().noneMatch(known -> known == action)) {
+                                actions.add(action);
                             }
                             if (component instanceof org.apache.wicket.extensions.markup.html.repeater.data.table.DataTable) {
                                 if (table[0] == null) {
@@ -655,12 +663,84 @@ final class GuiFormsImpl implements GuiForms {
                         charts.set(0, new WidgetChart(chart.type, chartTexts.get("chartTitle"),
                                 chartTexts.get("chartValue"), chart.labels, chart.datasets));
                     }
+                    List<WidgetLink> links = new ArrayList<>();
+                    for (Object action : actions) {
+                        links.add(link(localization, action, locale));
+                    }
                     out.add(new HomeWidget(identifier, panelType == null ? null : panelType.toString(),
-                            label == null ? null : label.toString(), visible, texts, value[0], table[0], charts));
+                            label == null ? null : label.toString(), visible, texts, value[0], table[0], charts, links));
                 }
             }
             return out;
         });
+    }
+
+    private static final String GUI_ACTION = "com.evolveum.midpoint.xml.ns._public.common.common_3.GuiActionType";
+
+    /**
+     * The action of the widget's configuration the component draws (a button or a link made for it holds it), or null:
+     * the "View all" at the bottom of a widget, a link widget's link. Found by the type of the component's field, as
+     * the classes that hold it are the line's own.
+     */
+    private static Object drawnAction(Component component) {
+        Object held = heldAction(component);
+        if (held != null) {
+            return held;
+        }
+        // a link of a link widget asks its widget (the outer panel) for the action it defines
+        Object outer = AssignmentTabs.field(component, "this$0");
+        if (outer != null && component instanceof org.apache.wicket.markup.html.link.AbstractLink) {
+            for (Class<?> type = outer.getClass(); type != null && type != Object.class; type = type.getSuperclass()) {
+                try {
+                    java.lang.reflect.Method method = type.getDeclaredMethod("getDefinedAction");
+                    method.setAccessible(true);
+                    return GUI_ACTION.equals(method.getReturnType().getName()) ? method.invoke(outer) : null;
+                } catch (NoSuchMethodException e) {
+                    // a superclass's
+                } catch (ReflectiveOperationException | RuntimeException e) {
+                    return null;
+                }
+            }
+        }
+        return null;
+    }
+
+    private static Object heldAction(Component component) {
+        for (Class<?> type = component.getClass(); type != null && type != Component.class; type = type.getSuperclass()) {
+            for (java.lang.reflect.Field field : type.getDeclaredFields()) {
+                if (java.lang.reflect.Modifier.isStatic(field.getModifiers()) || field.getType().isPrimitive()
+                        || !GUI_ACTION.equals(field.getType().getName())) {
+                    continue;
+                }
+                try {
+                    field.setAccessible(true);
+                    Object value = field.get(component);
+                    if (value != null) {
+                        return value;
+                    }
+                } catch (ReflectiveOperationException | RuntimeException e) {
+                    // not readable: not this one
+                }
+            }
+        }
+        return null;
+    }
+
+    /** What the action of a widget (a {@code GuiActionType}) shows and where it leads, by its getters. */
+    private static WidgetLink link(com.evolveum.midpoint.common.LocalizationService localization, Object action,
+            Locale locale) {
+        Object identifier = AssignmentTabs.call(action, "getIdentifier");
+        Object display = AssignmentTabs.call(action, "getDisplay");
+        Object label = display == null ? null : AssignmentTabs.call(display, "getLabel");
+        Object target = AssignmentTabs.call(action, "getTarget");
+        return new WidgetLink(identifier == null ? null : identifier.toString(),
+                label == null ? null : translate(localization, label, locale), text(target, "getTargetUrl"),
+                text(target, "getPageClass"), text(target, "getPanelIdentifier"), text(target, "getCollectionIdentifier"));
+    }
+
+    private static String text(Object object, String getter) {
+        Object value = object == null ? null : AssignmentTabs.call(object, getter);
+        return value == null ? null : value.toString();
     }
 
     private static final String CHART_PANEL = "com.evolveum.wicket.chartjs.ChartJsPanel";
@@ -935,7 +1015,7 @@ final class GuiFormsImpl implements GuiForms {
         return mp.queryAs(spec.user, null, label, (task, result) -> {
             // the session first: the page the GUI picks reads the application and the user's GUI profile
             WicketTester tester = new WicketTester(app, initializer.getServletContext(), false);
-            tester.getSession().setLocale(Locale.getDefault());
+            tester.getSession().setLocale(GuiForms.locale());
             Class<? extends Page> pageClass = spec.selfProfile ? LINE.selfProfilePage()
                     : spec.oid == null ? LINE.newObjectPageClass(spec.type) : LINE.detailsPage(spec.type);
             if (pageClass == null) {
@@ -970,32 +1050,33 @@ final class GuiFormsImpl implements GuiForms {
         Class<? extends Page> pageClass = LINE.selfCredentialsPage();
         com.evolveum.midpoint.common.LocalizationService localization =
                 mp.bean(com.evolveum.midpoint.common.LocalizationService.class);
+        Locale locale = GuiForms.locale();
         return mp.queryAs(spec.user, null, "credentials page of " + spec.user + (save ? ": save" : ""),
                 (task, result) -> {
                     WicketTester tester = new WicketTester(app, initializer.getServletContext(), false);
-                    tester.getSession().setLocale(Locale.getDefault());
+                    tester.getSession().setLocale(GuiForms.locale());
                     decide(pageClass, LINE.mountUrl(pageClass), spec.user);
                     tester.startPage(pageClass);
                     if (!pageClass.isInstance(tester.getLastRenderedPage())) {
                         throw new AssertionError("The GUI did not open " + pageClass.getSimpleName() + " but "
                                 + tester.getLastRenderedPage().getClass().getSimpleName() + messages(tester));
                     }
-                    return new SelfCredentials(tester, message -> translate(localization, message))
+                    return new SelfCredentials(tester, message -> translate(localization, message, locale))
                             .drive(spec, save);
                 });
     }
 
     /** A localizable message or a poly string (its translation key) in the JVM's locale. */
-    private static String translate(com.evolveum.midpoint.common.LocalizationService localization, Object message) {
+    private static String translate(com.evolveum.midpoint.common.LocalizationService localization, Object message,
+            Locale locale) {
         try {
             if (message instanceof com.evolveum.midpoint.util.LocalizableMessage) {
-                return localization.translate((com.evolveum.midpoint.util.LocalizableMessage) message,
-                        Locale.getDefault());
+                return localization.translate((com.evolveum.midpoint.util.LocalizableMessage) message, locale);
             }
             if (message instanceof com.evolveum.prism.xml.ns._public.types_3.PolyStringType) {
                 return localization.translate(
                         ((com.evolveum.prism.xml.ns._public.types_3.PolyStringType) message).toPolyString(),
-                        Locale.getDefault(), true);
+                        locale, true);
             }
         } catch (RuntimeException e) {
             // its text as it is

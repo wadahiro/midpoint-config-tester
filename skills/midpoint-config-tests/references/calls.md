@@ -50,6 +50,10 @@ From section 5 of the skill (`SKILL.md`): sources, users, focuses, GUI actors, m
     value), `datasets()`; every value a text: a number as its plain decimal); an add-on's own panel is read like a built-in widget (its `Label`s, `DataTable` and Chart.js
     panels; a `panelType` no panel is registered for fails the read; a chart drawn another way, a table that is no
     `DataTable`, a value a script computes in the browser: only the `Label` texts); a statistic widget's figure counts containers only on 4.8
+  - the widgets' links (4.8+): `widget(id).link()` (the one link) / `.link(identifier)` (the action's name in the configuration; midPoint's own: `viewAll`) / `.links()`: `label()`, `url()` (the target URL with
+    `panelId` / `collectionId`), `targetUrl()`, `panelId()`; only an action the GUI drew; may the user open where it leads: `t.actor(user).canOpen(link)`
+  - the GUI's language for a user (default: the JVM's): `t.actor(user).locale(Locale.JAPANESE)` / `.locale("ja")`, for the rest of the
+    test and for every GUI read and form of the user (not the model's messages); `locale(null)` resets it
   - what a reviewer's certification pages list (4.10+): `t.actor(user).certificationCampaigns()` (tiles: `names()`,
     `campaign(n).state()/text("stage")`) and `.certificationItems([campaign])` (a table read as `collectionView`); not the
     review actions (`t.certification()`). The page's filter on the response starts with NO_RESPONSE (a decided item is not
