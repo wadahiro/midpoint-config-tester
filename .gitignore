@@ -6,3 +6,7 @@ target/
 .project
 .settings/
 _mvn-repo/
+
+# midPoint writes its logs here when midpoint.home is not set
+midpoint.home_IS_UNDEFINED/
+*.log
