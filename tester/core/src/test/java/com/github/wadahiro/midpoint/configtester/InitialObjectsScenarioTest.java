@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
 
+import com.github.wadahiro.midpoint.common.MidPointLine;
+
 import com.evolveum.midpoint.xml.ns._public.common.common_3.SecurityPolicyType;
 import com.evolveum.midpoint.xml.ns._public.common.common_3.SystemConfigurationType;
 import com.evolveum.midpoint.xml.ns._public.common.common_3.ValuePolicyType;
@@ -32,10 +34,13 @@ class InitialObjectsScenarioTest {
         SystemConfigurationType config = t.midpoint().find(SystemConfigurationType.class, "SystemConfiguration");
         assertThat(config.getDescription()).isEqualTo("Access deployment");
         // the initial one has a cleanup policy and GUI configuration (object collection views); the deployment's
-        // has no cleanup policy, and GUI configuration of its own: one view
+        // has no cleanup policy, and GUI configuration of its own: one view, and from 4.8 (its overlay) two more,
+        // with columns
         assertThat(config.getCleanupPolicy()).isNull();
+        java.util.List<String> views = MidPointLine.compare(t.line(), "4.8") >= 0
+                ? java.util.List.of("people", "people-costs", "people-broken") : java.util.List.of("people");
         assertThat(config.getAdminGuiConfiguration().getObjectCollectionViews().getObjectCollectionView())
-                .extracting(v -> v.getIdentifier()).containsExactly("people");
+                .extracting(v -> v.getIdentifier()).containsExactlyInAnyOrderElementsOf(views);
         // the initial objects the deployment refers to are there
         assertThat(config.getGlobalSecurityPolicyRef().getOid()).isEqualTo(InitialPolicies.DEFAULT_SECURITY_POLICY.oid());
         assertThat(t.midpoint().find(SecurityPolicyType.class, InitialPolicies.DEFAULT_SECURITY_POLICY.oid())).isNotNull();

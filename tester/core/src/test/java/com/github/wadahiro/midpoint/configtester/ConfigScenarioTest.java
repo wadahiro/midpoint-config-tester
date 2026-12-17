@@ -112,7 +112,7 @@ class ConfigScenarioTest {
         Config.DeployedObject<RoleType> role = t.config().object(RoleType.class, "Labelled");
         assertThatThrownBy(() -> role.replace("no such text", "x"))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("does not occur in RoleType Labelled");
-        assertThatThrownBy(() -> role.replace("<path>description</path>", "<path>nonsense"))
+        assertThatThrownBy(() -> role.replace("<name>Labelled</name>", "<name>Labelled"))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("makes no valid object").hasMessageContaining("RoleType Labelled");
         assertThatThrownBy(() -> t.config().object(RoleType.class, "missing"))

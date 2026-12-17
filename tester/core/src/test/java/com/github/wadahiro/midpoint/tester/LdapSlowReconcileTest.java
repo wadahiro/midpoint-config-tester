@@ -16,6 +16,8 @@ class LdapSlowReconcileTest {
 
     @Test
     void slowInboundBetweenPages(MidPointConfigTester t) {
+        // the LDAP connector of 4.0 (2.4) has a connect timeout only, no timeout of an operation to outlast
+        org.junit.jupiter.api.Assumptions.assumeFalse(t.line().equals("4.0"), "no operation timeout on 4.0");
         System.setProperty("ldaptimeout.sleep", "10");
         IdleKillingLdapSystem.idleMillis = 600000;
         IdleKillingLdapSystem.responseDelayMillis = 0;
