@@ -1,3 +1,15 @@
+# [0.28.0](https://github.com/wadahiro/midpoint-config-tester/compare/v0.27.0...v0.28.0) (2026-12-17)
+
+
+### Bug Fixes
+
+* **gui:** read the columns a table only draws, of a widget and of a collection view ([a0f8d5e](https://github.com/wadahiro/midpoint-config-tester/commit/a0f8d5e1c3c1e998e694a39ea05afbcd0ec9b89c))
+
+
+### Features
+
+* **gui:** set the GUI's language of an actor and read the links of a home page widget ([80b21c7](https://github.com/wadahiro/midpoint-config-tester/commit/80b21c7ee1cd34bb0e62d67b788da4fb530c771d))
+
 # [0.27.0](https://github.com/wadahiro/midpoint-config-tester/compare/v0.26.0...v0.27.0) (2026-12-17)
 
 
