@@ -1,3 +1,22 @@
+# [0.26.0](https://github.com/wadahiro/midpoint-config-tester/compare/v0.25.0...v0.26.0) (2026-12-17)
+
+
+### Bug Fixes
+
+* **config:** object().replace checks what it changed, not the whole stored text ([6cba98d](https://github.com/wadahiro/midpoint-config-tester/commit/6cba98d491e19810f501f07b11bbb4412896fb97))
+* **gui:** find the CSV export of a list on 4.11, where it is a dropdown item ([80cfa53](https://github.com/wadahiro/midpoint-config-tester/commit/80cfa53623a6f2dcad4311b7d2efe93e99a40477))
+* **gui:** keep the CI green after the GUI read support: 4.11 compile, GuiProfile test, 4.9 and 4.11 overlays ([46dbc5e](https://github.com/wadahiro/midpoint-config-tester/commit/46dbc5e9f76fecdfd49d7b667e044db123cb5a8f))
+* **tester:** no two LDAP servers get the same port ([e1f3a5a](https://github.com/wadahiro/midpoint-config-tester/commit/e1f3a5ac0265cd8f72292afd9b5db3123dbabf6a))
+
+
+### Features
+
+* **config:** config().object(type, name).replace(text, replacement) changes any deployed object for one test ([6a9e7ac](https://github.com/wadahiro/midpoint-config-tester/commit/6a9e7ace264656f5471399ad7d671f567803b59b))
+* **faults:** t.faults() fails a given change of a given object on demand ([7f32fa4](https://github.com/wadahiro/midpoint-config-tester/commit/7f32fa497767e2a923b0d5821a069d90223b3ad8))
+* **gui:** read what a user sees in the GUI: lists, certification lists and home page widgets ([56c819e](https://github.com/wadahiro/midpoint-config-tester/commit/56c819e12a512f6739eee42b243ee522d23f1c66))
+* **http:** HTTP stand-in replies in sequence, with response headers and a request count ([fd2cfd0](https://github.com/wadahiro/midpoint-config-tester/commit/fd2cfd0e2772fa6000e71ba7796c5e7725743798))
+* **kotest:** skip the tests a failed precondition kept from running ([ab44c00](https://github.com/wadahiro/midpoint-config-tester/commit/ab44c003896ed240d6c4caa5c4237c92baa63e51))
+
 # [0.25.0](https://github.com/wadahiro/midpoint-config-tester/compare/v0.24.0...v0.25.0) (2026-11-27)
 
 
