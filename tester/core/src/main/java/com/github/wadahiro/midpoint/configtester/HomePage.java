@@ -11,7 +11,7 @@ import com.github.wadahiro.midpoint.tester.internal.GuiForms;
 /**
  * The home page ("/self/dashboard") the GUI renders for a user ({@link Actor#homePage}): its widgets, as the user's
  * compiled GUI profile configures them ({@code homePage/widget}) and the page shows them, each with the texts it
- * shows, a statistic widget's figure, and the rows of a widget that lists. A widget the configuration hides, or the
+ * shows, a statistic widget's figure, the rows of a widget that lists, and the data of the charts it draws. A widget the configuration hides, or the
  * user may not see, is not in {@link #widgets()}. Read once, when {@link Actor#homePage} is called.
  *
  * <pre>{@code
@@ -19,6 +19,7 @@ import com.github.wadahiro.midpoint.tester.internal.GuiForms;
  * assertThat(home.widgetIds()).contains("myAssignments");
  * assertThat(home.widget("myAssignments").rows()).hasSize(2);
  * assertThat(home.widget("pendingRequests").value()).isEqualTo("3");
+ * assertThat(home.widget("campaigns").chart().segments()).containsEntry("In review", 3);
  * }</pre>
  */
 public final class HomePage {
@@ -131,9 +132,110 @@ public final class HomePage {
             return out;
         }
 
+        /**
+         * The charts the widget draws (Chart.js panels, as the campaigns widget of 4.10 draws its doughnut), each read from
+         * its configuration: the canvas the browser draws has no text. Empty when the widget has none.
+         */
+        public List<Chart> charts() {
+            return widget.charts.stream().map(Chart::new).collect(Collectors.toList());
+        }
+
+        /** The widget's one chart; fails when it has none, or several (then use {@link #charts()}). */
+        public Chart chart() {
+            List<Chart> charts = charts();
+            if (charts.size() != 1) {
+                throw new AssertionError("The widget '" + id() + "' draws " + charts.size() + " charts"
+                        + (charts.isEmpty() ? " (a Chart.js panel is read; another way of drawing has no data to read)"
+                                : ": use charts()"));
+            }
+            return charts.get(0);
+        }
+
         @Override
         public String toString() {
             return id() + (shown() ? "" : " (hidden)") + texts();
+        }
+    }
+
+    /**
+     * A chart of a widget: what a Chart.js panel is configured to draw. A doughnut or a pie has one dataset, a value for
+     * each label ({@link #segments()}); a chart with several has {@link #datasets()}.
+     */
+    public static final class Chart {
+        private final GuiForms.WidgetChart chart;
+
+        Chart(GuiForms.WidgetChart chart) {
+            this.chart = chart;
+        }
+
+        /** The chart's type ("doughnut", "pie", "bar", "line"...). */
+        public String type() {
+            return chart.type;
+        }
+
+        /** The title the panel shows beside the chart (null: none). */
+        public String title() {
+            return chart.title;
+        }
+
+        /** The value the panel shows beside the chart, as shown (null: none). */
+        public String value() {
+            return chart.value;
+        }
+
+        /** The labels of the chart's segments or points, in the order drawn. */
+        public List<String> labels() {
+            return chart.labels;
+        }
+
+        /**
+         * The values of the first dataset, one for each label, as texts like everything read from the GUI (a number as
+         * its plain decimal: 2, 2L and 2.0 are "2"; a value that is no number as its text; none as empty).
+         */
+        public List<String> values() {
+            return datasets().isEmpty() ? List.of() : datasets().get(0).values();
+        }
+
+        /**
+         * The first dataset by label: the segments of a doughnut or a pie (a label the chart repeats keeps its last
+         * value; read {@link #labels()} and {@link #values()} for such a chart).
+         */
+        public Map<String, String> segments() {
+            Map<String, String> out = new LinkedHashMap<>();
+            List<String> values = values();
+            for (int i = 0; i < chart.labels.size() && i < values.size(); i++) {
+                out.put(chart.labels.get(i), values.get(i));
+            }
+            return out;
+        }
+
+        /** The datasets of the chart. */
+        public List<Series> datasets() {
+            return chart.datasets.stream().map(Series::new).collect(Collectors.toList());
+        }
+
+        @Override
+        public String toString() {
+            return "chart " + chart.type + " " + segments();
+        }
+    }
+
+    /** A dataset of a chart. */
+    public static final class Series {
+        private final GuiForms.ChartSeries series;
+
+        Series(GuiForms.ChartSeries series) {
+            this.series = series;
+        }
+
+        /** The dataset's label (null: none). */
+        public String label() {
+            return series.label;
+        }
+
+        /** The dataset's values as texts (see {@link Chart#values()}), one for each label of the chart. */
+        public List<String> values() {
+            return series.values;
         }
     }
 }

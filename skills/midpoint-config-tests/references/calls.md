@@ -45,11 +45,18 @@ From section 5 of the skill (`SKILL.md`): sources, users, focuses, GUI actors, m
     as them: `.names()`, `.row(name).column("Header")`, `.count()`, `.page(n)`, `.rows(offset, limit)`, iterable (read 100 rows a page), `.exportCsv()` (fails for a user without the `adminCSVexport` authorization); a view their menu lacks, or a failing column
     expression, fails
   - what the home page's widgets show a user (4.8+): `t.actor(user).homePage()` (`widgetIds()`, `hiddenWidgetIds()`,
-    `widget(id).text()` / `.value()` / `.rows()`); an add-on's own panel is read like a built-in widget (its `Label`s and
-    tables; a `panelType` no panel is registered for fails the read); a statistic widget's figure counts containers only on 4.8
+    `widget(id).text()` / `.value()`, the table as `.columns()` / `.rows()` (a `List<Map<header, value>>`, a preview's own
+    size), the chart as `.chart()` / `.charts()`: `type()`, `title()`, `value()`, `labels()`, `values()` / `segments()` (label to
+    value), `datasets()`; every value a text: a number as its plain decimal); an add-on's own panel is read like a built-in widget (its `Label`s, `DataTable` and Chart.js
+    panels; a `panelType` no panel is registered for fails the read; a chart drawn another way, a table that is no
+    `DataTable`, a value a script computes in the browser: only the `Label` texts); a statistic widget's figure counts containers only on 4.8
   - what a reviewer's certification pages list (4.10+): `t.actor(user).certificationCampaigns()` (tiles: `names()`,
     `campaign(n).state()/text("stage")`) and `.certificationItems([campaign])` (a table read as `collectionView`); not the
-    review actions (`t.certification()`)
+    review actions (`t.certification()`). The page's filter on the response starts with NO_RESPONSE (a decided item is not
+    listed); `row(name).column("Response")` is the decision (empty: none yet); the decided ones:
+    `certificationItems(AccessCertificationResponseType.ACCEPT)` / `certificationItems(campaign, response)`, every item:
+    `certificationItemsAnyResponse([campaign])`; read a page of 100 rows at a time (`count()`, `page(n)`, iteration) with the
+    filter kept on every page; `exportCsv()` (all pages; a long list: `exportCsv(Appendable)` or `exportCsvAsStream()` stream it page by page) needs the `adminCSVexport` authorization, else it fails
   - an object collection's list as a user sees it (a "my requests" page): `t.actor(user).collection(name)`
   - an object as a user sees it, the items they may not read removed: `t.actor(user).read(t.user(x))`
     `.hasItem(path, values...)` / `.hasNoItem(path)` / `.values(path)`

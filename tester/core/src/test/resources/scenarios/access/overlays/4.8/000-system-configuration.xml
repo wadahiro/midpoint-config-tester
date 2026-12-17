@@ -190,6 +190,16 @@
                 <panelType>sampleWidget</panelType>
             </widget>
             <widget>
+                <identifier>assignmentsChart</identifier>
+                <display>
+                    <label>
+                        <orig>Assignments by type</orig>
+                    </label>
+                </display>
+                <displayOrder>30</displayOrder>
+                <panelType>sampleChart</panelType>
+            </widget>
+            <widget>
                 <identifier>retired</identifier>
                 <display>
                     <label>

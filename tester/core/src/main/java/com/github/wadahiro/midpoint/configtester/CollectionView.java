@@ -163,19 +163,43 @@ public final class CollectionView implements Iterable<CollectionView.Row> {
 
     /**
      * The list as the GUI's CSV export writes it: the header, then a line per row, of the columns that have a value
-     * (not the export dialog's column picker or row limit). Fails when the GUI hides the export button from the user.
+     * (not the export dialog's column picker or row limit), as one text. The whole text is in memory: for a long list
+     * write it as {@link #exportCsv(Appendable)} or read it as {@link #exportCsvAsStream()}. Fails when the GUI hides the export
+     * button from the user.
      */
     public String exportCsv() {
+        StringBuilder out = new StringBuilder();
+        exportCsv(out);
+        return out.toString();
+    }
+
+    /**
+     * {@link #exportCsv()} written to {@code out} line by line, a page of rows read as the writing reaches it: the list
+     * is never whole in memory (a file's writer, say).
+     */
+    public void exportCsv(Appendable out) {
+        try {
+            for (String line : (Iterable<String>) exportCsvAsStream()::iterator) {
+                out.append(line).append("\r\n");
+            }
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+    }
+
+    /**
+     * The lines of the CSV export (the header first, without the line break), each read from its page when the stream
+     * reaches it: {@code exportCsvAsStream().limit(10)} reads one page. Fails when the GUI hides the export button from the user.
+     */
+    public java.util.stream.Stream<String> exportCsvAsStream() {
         if (!table.exportable) {
             throw new AssertionError(describe() + " may not export: the GUI shows no CSV export button (the user lacks the "
                     + "authorization http://midpoint.evolveum.com/xml/ns/public/security/authorization-ui-3#adminCSVexport)");
         }
-        StringBuilder out = new StringBuilder();
-        out.append(columns().stream().map(CollectionView::csv).collect(Collectors.joining(","))).append("\r\n");
-        for (Row row : this) {
-            out.append(columns().stream().map(c -> csv(row.column(c))).collect(Collectors.joining(","))).append("\r\n");
-        }
-        return out.toString();
+        List<String> columns = columns();
+        return java.util.stream.Stream.concat(
+                java.util.stream.Stream.of(columns.stream().map(CollectionView::csv).collect(Collectors.joining(","))),
+                stream().map(row -> columns.stream().map(c -> csv(row.column(c))).collect(Collectors.joining(","))));
     }
 
     private static String csv(String value) {

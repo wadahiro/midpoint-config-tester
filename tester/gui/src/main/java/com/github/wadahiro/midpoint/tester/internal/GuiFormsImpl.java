@@ -504,15 +504,70 @@ final class GuiFormsImpl implements GuiForms {
     }
 
     @Override
-    public ViewTable certificationItems(String user, String campaignOid, int page, int pageSize) {
+    public ViewTable certificationItems(String user, String campaignOid, String response, int page, int pageSize) {
         Class<? extends Page> pageClass = pageOf(CERTIFICATION_PAGES + "PageMyCertItems",
                 "Reading the certification items the GUI lists needs midPoint 4.10 or later");
         PageParameters parameters = new PageParameters();
         if (campaignOid != null) {
             parameters.add(OnePageParameterEncoder.PARAMETER, campaignOid);
         }
-        return openPage(user, "my certification items", pageClass, parameters,
-                tester -> table(tester, "certification items", page, pageSize));
+        return openPage(user, "my certification items", pageClass, parameters, tester -> {
+            if (response != null) {
+                selectResponse(tester, ANY_RESPONSE.equals(response) ? null : response);
+            }
+            return table(tester, "certification items", page, pageSize);
+        });
+    }
+
+    /**
+     * The page's filter on the response of the items set to the response (null: none) and the page rendered again, as
+     * choosing it in the search bar does: the filter starts with NO_RESPONSE, so the decided items are not listed.
+     */
+    private static void selectResponse(WicketTester tester, String response) {
+        Page rendered = tester.getLastRenderedPage();
+        boolean[] done = { false };
+        rendered.visitChildren(Component.class, (component, visit) -> {
+            if (!"decisionsTable".equals(component.getId())) {
+                return;
+            }
+            Object model = AssignmentTabs.call(component, "getSearchModel");
+            Object search = model instanceof org.apache.wicket.model.IModel
+                    ? ((org.apache.wicket.model.IModel<?>) model).getObject() : null;
+            Object items = search == null ? null : AssignmentTabs.call(search, "getItems");
+            if (items instanceof java.util.Collection) {
+                for (Object item : (java.util.Collection<?>) items) {
+                    if (item.getClass().getSimpleName().equals("CertItemOutcomeSearchItemWrapper")) {
+                        Object value = AssignmentTabs.call(item, "getValue");
+                        Object choice = response == null ? null
+                                : com.evolveum.midpoint.xml.ns._public.common.common_3.AccessCertificationResponseType
+                                        .valueOf(response);
+                        setSearchValue(value, choice);
+                        done[0] = true;
+                    }
+                }
+            }
+            visit.stop();
+        });
+        if (!done[0]) {
+            throw new AssertionError("The certification items page (" + rendered.getClass().getSimpleName()
+                    + ") has no filter on the response");
+        }
+        tester.startPage(rendered);
+    }
+
+    /** The value a search item holds set (a {@code SearchValue}: its setValue takes one argument); fails when it is not. */
+    private static void setSearchValue(Object searchValue, Object choice) {
+        for (java.lang.reflect.Method method : searchValue.getClass().getMethods()) {
+            if (method.getName().equals("setValue") && method.getParameterCount() == 1) {
+                try {
+                    method.invoke(searchValue, choice);
+                    return;
+                } catch (ReflectiveOperationException e) {
+                    throw new IllegalStateException("Cannot set the value of the filter on the response: " + e, e);
+                }
+            }
+        }
+        throw new AssertionError("The filter on the response (" + searchValue.getClass().getName() + ") has no setValue");
     }
 
     private static final String HOME_PAGE = "com.evolveum.midpoint.gui.impl.page.self.dashboard.PageSelfDashboard";
@@ -557,6 +612,8 @@ final class GuiFormsImpl implements GuiForms {
                     List<String> texts = new ArrayList<>();
                     String[] value = { null };
                     ViewTable[] table = { null };
+                    List<WidgetChart> charts = new ArrayList<>();
+                    Map<String, String> chartTexts = new LinkedHashMap<>();
                     if (visible && widget instanceof MarkupContainer) {
                         ((MarkupContainer) widget).visitChildren(Component.class, (component, visit) -> {
                             if (!component.isVisibleInHierarchy()) {
@@ -570,6 +627,12 @@ final class GuiFormsImpl implements GuiForms {
                                             identifier);
                                 }
                                 visit.dontGoDeeper();
+                            } else if (isChartPanel(component)) {
+                                WidgetChart chart = readChart(component.getDefaultModelObject());
+                                if (chart != null) {
+                                    charts.add(chart);
+                                }
+                                visit.dontGoDeeper();
                             } else if (component instanceof org.apache.wicket.markup.html.basic.Label) {
                                 String text = component.getDefaultModelObjectAsString().trim();
                                 if (!text.isEmpty()) {
@@ -577,6 +640,7 @@ final class GuiFormsImpl implements GuiForms {
                                     if ("statisticData".equals(component.getId())) {
                                         value[0] = text;
                                     }
+                                    chartTexts.putIfAbsent(component.getId(), text);
                                 }
                             }
                         });
@@ -585,12 +649,83 @@ final class GuiFormsImpl implements GuiForms {
                     Object labelValue = display == null ? null : AssignmentTabs.call(display, "getLabel");
                     Object label = labelValue == null ? null : AssignmentTabs.call(labelValue, "getOrig");
                     Object panelType = AssignmentTabs.call(config, "getPanelType");
+                    // the title and the value a charted panel shows beside its chart (ChartedHeaderDto): of its one chart
+                    if (charts.size() == 1) {
+                        WidgetChart chart = charts.get(0);
+                        charts.set(0, new WidgetChart(chart.type, chartTexts.get("chartTitle"),
+                                chartTexts.get("chartValue"), chart.labels, chart.datasets));
+                    }
                     out.add(new HomeWidget(identifier, panelType == null ? null : panelType.toString(),
-                            label == null ? null : label.toString(), visible, texts, value[0], table[0]));
+                            label == null ? null : label.toString(), visible, texts, value[0], table[0], charts));
                 }
             }
             return out;
         });
+    }
+
+    private static final String CHART_PANEL = "com.evolveum.wicket.chartjs.ChartJsPanel";
+
+    private static boolean isChartPanel(Component component) {
+        for (Class<?> type = component.getClass(); type != null; type = type.getSuperclass()) {
+            if (CHART_PANEL.equals(type.getName())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * The chart a Chart.js panel draws, from its configuration (the panel's model): the type, the labels and the
+     * datasets. Read by the getters, as the classes of the library are those of the line's GUI.
+     */
+    private static WidgetChart readChart(Object configuration) {
+        if (configuration == null) {
+            return null;
+        }
+        Object type = AssignmentTabs.call(configuration, "getType");
+        Object data = AssignmentTabs.call(configuration, "getData");
+        List<String> labels = new ArrayList<>();
+        List<ChartSeries> datasets = new ArrayList<>();
+        if (data != null) {
+            Object labelValues = AssignmentTabs.call(data, "getLabels");
+            if (labelValues instanceof java.util.Collection) {
+                for (Object label : (java.util.Collection<?>) labelValues) {
+                    labels.add(label == null ? "" : label.toString());
+                }
+            }
+            Object sets = AssignmentTabs.call(data, "getDatasets");
+            if (sets instanceof java.util.Collection) {
+                for (Object set : (java.util.Collection<?>) sets) {
+                    Object setLabel = AssignmentTabs.call(set, "getLabel");
+                    Object points = AssignmentTabs.call(set, "getData");
+                    List<String> values = new ArrayList<>();
+                    if (points instanceof java.util.Collection) {
+                        for (Object point : (java.util.Collection<?>) points) {
+                            values.add(chartText(point));
+                        }
+                    }
+                    datasets.add(new ChartSeries(setLabel == null ? null : setLabel.toString(), values));
+                }
+            }
+        }
+        return new WidgetChart(type == null ? null : type.toString(), null, null, labels, datasets);
+    }
+
+    /** A value of a chart as a text: a number as its plain decimal (2, 2L and 2.0 are "2"), null as empty. */
+    private static String chartText(Object point) {
+        if (point == null) {
+            return "";
+        }
+        if (point instanceof Number) {
+            try {
+                java.math.BigDecimal decimal = new java.math.BigDecimal(point.toString()).stripTrailingZeros();
+                return decimal.toPlainString();
+            } catch (NumberFormatException e) {
+                // NaN and infinity have no decimal
+                return point.toString();
+            }
+        }
+        return point.toString();
     }
 
     private static final String EXPRESSION_COLUMN =

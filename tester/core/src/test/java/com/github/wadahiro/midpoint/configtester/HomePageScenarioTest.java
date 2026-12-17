@@ -31,7 +31,7 @@ class HomePageScenarioTest {
     void theWidgetsTheConfigurationShowsAreListedInThePagesOrder(MidPointConfigTester t) {
         HomePage home = t.actor("administrator").homePage();
 
-        assertThat(home.widgetIds()).containsExactly("peopleLink", "myAccesses", "greeting");
+        assertThat(home.widgetIds()).containsExactly("peopleLink", "myAccesses", "greeting", "assignmentsChart");
         assertThat(home.hiddenWidgetIds()).containsExactly("retired");
         assertThat(home.widget("peopleLink").panelType()).isEqualTo("linkWidget");
         assertThat(home.widget("peopleLink").text()).isEqualTo("People");
@@ -60,6 +60,34 @@ class HomePageScenarioTest {
         assertThat(t.actor("jack").homePage().widget("greeting").label()).isEqualTo("Greeting");
         assertThat(t.actor("jack").homePage().widget("greeting").texts()).containsExactly("Hello, jack", "Assignments: 2");
         assertThat(t.actor("administrator").homePage().widget("greeting").text()).contains("Hello, administrator");
+    }
+
+    /**
+     * A widget that draws a chart (a Chart.js panel, as the campaigns widget of 4.10 does): the canvas has no text, so
+     * the chart is read from its configuration: its type, its segments, and the title and value shown beside it.
+     */
+    @Test
+    void aChartIsReadFromItsConfiguration(MidPointConfigTester t) {
+        HomePage.Chart jack = t.actor("jack").homePage().widget("assignmentsChart").chart();
+        assertThat(jack.type()).isEqualTo("doughnut");
+        assertThat(jack.title()).isEqualTo("Assignments by type");
+        assertThat(jack.value()).isEqualTo("2");
+        assertThat(jack.labels()).containsExactlyInAnyOrder("OrgType", "RoleType");
+        assertThat(jack.segments()).containsOnly(Map.entry("OrgType", "1"), Map.entry("RoleType", "1"));
+        assertThat(jack.datasets()).hasSize(1);
+
+        // what is drawn differs by user: the administrator holds two roles
+        HomePage.Chart admin = t.actor("administrator").homePage().widget("assignmentsChart").chart();
+        assertThat(admin.segments()).containsOnly(Map.entry("RoleType", "2"));
+        assertThat(admin.value()).isEqualTo("2");
+    }
+
+    @Test
+    void aWidgetWithoutAChartHasNone(MidPointConfigTester t) {
+        HomePage home = t.actor("jack").homePage();
+        assertThat(home.widget("myAccesses").charts()).isEmpty();
+        assertThatThrownBy(() -> home.widget("myAccesses").chart()).isInstanceOf(AssertionError.class)
+                .hasMessageContaining("'myAccesses' draws 0 charts");
     }
 
     @Test

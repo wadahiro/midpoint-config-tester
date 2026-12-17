@@ -85,8 +85,8 @@ assertThat(form.canRead("emailAddress")).isTrue();
   `certificationCampaigns()` lists a tile per campaign (`names()`, `campaign(name).state()`, and the texts the tile
   shows: `text("stage")`, `"deadline"`, `"status"`...); `certificationItems()` is the items table, read as a
   collection view is (`names()` by the object under review, `row(name).column("Target")`, `exportCsv()`), of every
-  active campaign or of the one given by name. The page lists the items not decided yet, so an item the reviewer
-  decided leaves it. What the page shows is the test's subject: the review of items by the model (`reviews()`, `revoke`)
+  active campaign or of the one given by name. The page lists the items not decided yet to begin with (see the filter on
+  the response below). What the page shows is the test's subject: the review of items by the model (`reviews()`, `revoke`)
   stays with [`t.certification()`](../../README.md). 4.9 and earlier have other pages and fail with "needs midPoint 4.10
   or later".
 
@@ -94,13 +94,36 @@ assertThat(form.canRead("emailAddress")).isTrue();
   assertThat(t.actor("sec-officer").certificationCampaigns().names()).containsExactly("Role assignments 1");
   assertThat(t.actor("sec-officer").certificationItems().row("jack").column("Target")).isEqualTo("Auditor");
   ```
+
+  The reviewer's page has a filter on the **response** of the items (the search bar's), which starts with `NO_RESPONSE`:
+  the items nobody decided, so a decided item is not listed. The table has a record for each item, and the decision of
+  each is a cell of its row: `row(name).column("Response")` ("Accept", "Revoke"...; empty: not decided yet). To list the
+  decided ones the filter is set as the search bar sets it: `certificationItems(AccessCertificationResponseType.ACCEPT)`
+  the accepted ones (`NO_RESPONSE` the undecided, as the page opens), `certificationItemsAnyResponse()` every item,
+  each also of one campaign (`certificationItems(campaign, response)`, `certificationItemsAnyResponse(campaign)`).
+  The page's other filters (the object, the target, the dates, a text) are not set.
+
+  **A long list** is read a page at a time, 100 rows, as `collectionView` reads one (`count()`, `pageCount()`,
+  `page(n)`, `rows(offset, limit)`, iteration), with the filter on the response kept on every page.
+  **The CSV export** is `exportCsv()` as for any list: the header and a line per row of the list the filter leaves, all
+  its pages, for a user who has the export authorization (`authorization-ui-3#adminCSVexport`); the page hides the
+  button from the others, and `exportCsv()` fails for them ("may not export"). `exportCsv()` returns the text whole;
+  for a long list `exportCsv(writer)` writes it as the pages are read and `exportCsvAsStream()` is the lines as a stream, so the
+  list is never whole in memory (a view holds only its first page and the one it read last).
+
+  ```java
+  Actor reviewer = t.actor("sec-officer");
+  assertThat(reviewer.certificationItems().names()).containsExactly("role-owner");               // undecided
+  assertThat(reviewer.certificationItemsAnyResponse().row("jack").column("Response")).isEqualTo("Accept");
+  assertThat(reviewer.certificationItems(AccessCertificationResponseType.ACCEPT).names()).containsExactly("jack");
+  ```
 - `homePage()` (4.8 and later) is the home page ("/self/dashboard") the GUI renders for the user, with the widgets
   their compiled GUI profile configures (`adminGuiConfiguration/homePage/widget`, merged from the system
   configuration and their roles), **read from the page the GUI renders**: `widgetIds()` and `hiddenWidgetIds()` (the
   configured ones the user's profile hides), and for a widget (`widget(id)`, which fails listing the shown ones) its
-  `panelType()`, `label()`, `text()` / `texts()` (what it shows), `value()` (the figure of a statistic widget) and
-  `columns()` / `rows()` (the table of a preview widget, as many rows as its `previewSize` shows). A user who may not
-  open the page fails, as `canOpen` says.
+  `panelType()`, `label()`, `text()` / `texts()` (what it shows), `value()` (the figure of a statistic widget),
+  `columns()` / `rows()` (the table of a preview widget, as many rows as its `previewSize` shows) and `chart()` /
+  `charts()` (the chart it draws). A user who may not open the page fails, as `canOpen` says.
 
   ```java
   HomePage home = t.actor("jack").homePage();
@@ -108,11 +131,37 @@ assertThat(form.canRead("emailAddress")).isTrue();
   assertThat(home.widget("myAccesses").rows()).extracting(r -> r.get("Name")).contains("IT department");
   ```
 
+  - **The table** of a widget (a `DataTable`, as the previews and the campaigns widget of 4.10 have) is read as the
+    list is: `columns()` are the headers of the columns that have a value (an icon or a button column has none), and
+    `rows()` a `List<Map<header, value>>`, a value as the GUI's CSV export gets it (a column whose export has no value
+    is read from what the GUI draws in the cell). Only the first table of the widget is read, and a preview only as
+    many rows as it shows; a list read whole is `collectionView(id)`. Two columns with the same header keep the
+    value of the last.
+  - **The chart** of a widget is a Chart.js panel (`ChartJsPanel`: the doughnut of the campaigns widget of 4.10), whose
+    canvas has no text, so it is read from the configuration the panel draws: `chart().type()` ("doughnut", "pie",
+    "bar"...), `title()` and `value()` (the texts the panel shows beside it, as `ChartedHeaderDto` has them),
+    `labels()`, `values()` and `segments()` (label to value, of the first dataset) and `datasets()`. A value is a text, as
+    everything read from the GUI is: a number as its plain decimal (`2`, `2L` and `2.0` are `"2"`), a value that is no
+    number as its text, none as an empty text. `chart()` fails when the widget
+    draws none or several (`charts()` lists them).
+
+    ```java
+    HomePage.Chart chart = t.actor("jack").homePage().widget("assignmentsChart").chart();
+    assertThat(chart.title()).isEqualTo("Assignments by type");
+    assertThat(chart.segments()).containsOnly(Map.entry("OrgType", "1"), Map.entry("RoleType", "1"));
+    ```
+
+    (`assignmentsChart` is the access sample's own widget.) The campaigns widget of 4.10 (panel type
+    `myCertificationItems`) is read the same way: its table lists the campaigns (`rows()`), and its doughnut has
+    `type()` "doughnut", `title()` "Pending certification items", `value()` the count, and `values()` `["0", "2"]` with no
+    labels: `segments()` has the labeled values only, so a chart without labels is read by `values()`.
+
   A widget of the deployment's own (an add-on's Wicket panel, registered by `@PanelType` in a package midPoint scans,
-  `com.evolveum.midpoint` or `midpoint.additionalPackagesToScan`) is rendered as the GUI renders it, so its `Label`s and
-  tables are read like a built-in widget's; a `panelType` no panel is registered for fails the read, naming the widget
-  (the GUI would show an error text in its place). Something a panel draws without a `Label` or a table (a chart, an
-  image) is not read.
+  `com.evolveum.midpoint` or `midpoint.additionalPackagesToScan`) is rendered as the GUI renders it, so its `Label`s,
+  `DataTable`s and Chart.js panels are read like a built-in widget's; a `panelType` no panel is registered for fails the
+  read, naming the widget (the GUI would show an error text in its place). What has no data on the server is not
+  read: a chart another library draws in the browser, a table that is no `DataTable` (a `ListView`, plain HTML: its
+  `Label`s are in `texts()`), a value the browser's script computes.
 
   What a statistic widget counts is the GUI's own: on 4.8 only containers (assignments, work items...), so a widget
   whose view lists users fails the page, and the failure names the cause.

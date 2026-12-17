@@ -11,6 +11,7 @@ import com.evolveum.midpoint.prism.PrismObjectDefinition;
 import com.evolveum.midpoint.prism.delta.ObjectDelta;
 import com.evolveum.midpoint.security.api.AuthorizationConstants;
 import com.evolveum.midpoint.xml.ns._public.common.common_3.AbstractRoleType;
+import com.evolveum.midpoint.xml.ns._public.common.common_3.AccessCertificationResponseType;
 import com.evolveum.midpoint.xml.ns._public.common.common_3.AuthorizationType;
 import com.evolveum.midpoint.xml.ns._public.common.common_3.ObjectReferenceType;
 import com.evolveum.midpoint.xml.ns._public.common.common_3.ObjectType;
@@ -197,24 +198,55 @@ public final class Actor {
 
     /**
      * The certification items the GUI's "My certification items" lists for the user (4.10 and later), of every active
-     * campaign, read from the table of the rendered page as {@link #collectionView} reads a list.
+     * campaign, read from the table of the rendered page as {@link #collectionView} reads a list. The page's search bar
+     * filters on the response of the items and starts with NO_RESPONSE, so this lists the items not decided yet: an
+     * item the reviewer decided leaves it. The table's {@code Response} column is the decision of each item (empty:
+     * none yet); {@link #certificationItems(AccessCertificationResponseType)} and
+     * {@link #certificationItemsAnyResponse()} list the decided ones.
      */
     public CollectionView certificationItems() {
-        explainAuthorizations();
-        return new CollectionView(name, CollectionView.PAGE_SIZE, (page, size) ->
-                com.github.wadahiro.midpoint.tester.internal.GuiForms.of(tester.deployment().api())
-                        .certificationItems(name, null, page, size));
+        return certificationItems(null, null, false);
     }
 
     /** {@link #certificationItems()} of one campaign (by name or OID). */
     public CollectionView certificationItems(String campaign) {
+        return certificationItems(campaign, null, false);
+    }
+
+    /**
+     * The items with the response, as choosing it in the page's search bar lists them: {@code ACCEPT} the accepted ones,
+     * {@code NO_RESPONSE} the undecided (the page's own filter), and so on; each row's {@code Response} is the decision.
+     */
+    public CollectionView certificationItems(AccessCertificationResponseType response) {
+        return certificationItems(null, response, false);
+    }
+
+    /** {@link #certificationItems(AccessCertificationResponseType)} of one campaign (by name or OID). */
+    public CollectionView certificationItems(String campaign, AccessCertificationResponseType response) {
+        return certificationItems(campaign, response, false);
+    }
+
+    /** The items whatever their response (the search bar's filter on it cleared), decided or not. */
+    public CollectionView certificationItemsAnyResponse() {
+        return certificationItems(null, null, true);
+    }
+
+    /** {@link #certificationItemsAnyResponse()} of one campaign (by name or OID). */
+    public CollectionView certificationItemsAnyResponse(String campaign) {
+        return certificationItems(campaign, null, true);
+    }
+
+    private CollectionView certificationItems(String campaign, AccessCertificationResponseType response,
+            boolean anyResponse) {
         explainAuthorizations();
-        String oid = tester.midpoint().find(
+        String oid = campaign == null ? null : tester.midpoint().find(
                 com.evolveum.midpoint.xml.ns._public.common.common_3.AccessCertificationCampaignType.class, campaign)
                 .getOid();
+        String filter = anyResponse ? com.github.wadahiro.midpoint.tester.internal.GuiForms.ANY_RESPONSE
+                : response == null ? null : response.name();
         return new CollectionView(name, CollectionView.PAGE_SIZE, (page, size) ->
                 com.github.wadahiro.midpoint.tester.internal.GuiForms.of(tester.deployment().api())
-                        .certificationItems(name, oid, page, size));
+                        .certificationItems(name, oid, filter, page, size));
     }
 
     /** Whether a search by the user finds the object ({@code #search} or {@code #read}): the GUI's lists show it. */

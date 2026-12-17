@@ -528,9 +528,10 @@ public interface GuiForms {
         public final List<String> texts;
         public final String value;
         public final ViewTable table;
+        public final List<WidgetChart> charts;
 
         public HomeWidget(String identifier, String panelType, String label, boolean visible, List<String> texts,
-                String value, ViewTable table) {
+                String value, ViewTable table, List<WidgetChart> charts) {
             this.identifier = identifier;
             this.panelType = panelType;
             this.label = label;
@@ -538,6 +539,41 @@ public interface GuiForms {
             this.texts = Collections.unmodifiableList(new ArrayList<>(texts));
             this.value = value;
             this.table = table;
+            this.charts = Collections.unmodifiableList(new ArrayList<>(charts));
+        }
+    }
+
+    /**
+     * A chart a widget draws (a Chart.js panel: the canvas the browser draws is no text, so its configuration is read):
+     * its type, the labels of its segments or points, its datasets, and the title and value the panel shows beside it.
+     */
+    final class WidgetChart {
+        public final String type;
+        public final String title;
+        public final String value;
+        public final List<String> labels;
+        public final List<ChartSeries> datasets;
+
+        public WidgetChart(String type, String title, String value, List<String> labels, List<ChartSeries> datasets) {
+            this.type = type;
+            this.title = title;
+            this.value = value;
+            this.labels = Collections.unmodifiableList(new ArrayList<>(labels));
+            this.datasets = Collections.unmodifiableList(new ArrayList<>(datasets));
+        }
+    }
+
+    /**
+     * A dataset of a chart: its label (null: none) and its values as texts, one for each label of the chart, in the same
+     * order (a number as its plain decimal: 2, 2L and 2.0 are "2").
+     */
+    final class ChartSeries {
+        public final String label;
+        public final List<String> values;
+
+        public ChartSeries(String label, List<String> values) {
+            this.label = label;
+            this.values = Collections.unmodifiableList(new ArrayList<>(values));
         }
     }
 
@@ -569,9 +605,14 @@ public interface GuiForms {
     /**
      * The certification items the GUI's "My certification items" lists for the user (4.10 and later), of the campaign
      * (by OID; null: of every active campaign), read from the table of the rendered page as {@link #collectionView}
-     * reads a list.
+     * reads a list. The page's search bar filters on the response of the items, NO_RESPONSE (the items nobody decided)
+     * to begin with: {@code response} null leaves it so, the name of an {@code AccessCertificationResponseType} sets it
+     * as choosing it in the search bar does, {@link #ANY_RESPONSE} clears it.
      */
-    ViewTable certificationItems(String user, String campaignOid, int page, int pageSize);
+    ViewTable certificationItems(String user, String campaignOid, String response, int page, int pageSize);
+
+    /** The value of {@code response} of {@link #certificationItems} for no filter on the response: every item. */
+    String ANY_RESPONSE = "*";
 
     /** The page opened, the items typed into, then Save. */
     Saved save(Spec spec);
