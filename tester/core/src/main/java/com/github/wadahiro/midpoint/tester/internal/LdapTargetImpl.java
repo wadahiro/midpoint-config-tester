@@ -527,12 +527,22 @@ final class LdapTargetImpl implements ManagedTarget, RealTarget, LdapDirectory {
         restore(content);
     }
 
-    private static int freePort() {
-        try (java.net.ServerSocket socket = new java.net.ServerSocket(0, 0, InetAddress.getLoopbackAddress())) {
-            return socket.getLocalPort();
-        } catch (java.io.IOException e) {
-            throw new IllegalStateException("No free port for the LDAP server", e);
+    /** The ports given so far: a server shut down by a reset listens on its port again, so no other one may get it. */
+    private static final java.util.Set<Integer> PORTS_GIVEN = new java.util.HashSet<>();
+
+    private static synchronized int freePort() {
+        // the system hands out a port it has freed again, also one of a server that is shut down for now
+        for (int attempt = 0; attempt < 100; attempt++) {
+            try (java.net.ServerSocket socket = new java.net.ServerSocket(0, 0, InetAddress.getLoopbackAddress())) {
+                int port = socket.getLocalPort();
+                if (PORTS_GIVEN.add(port)) {
+                    return port;
+                }
+            } catch (java.io.IOException e) {
+                throw new IllegalStateException("No free port for the LDAP server", e);
+            }
         }
+        throw new IllegalStateException("No free port for the LDAP server that no other one has");
     }
 
     // ---- helpers ------------------------------------------------------------------------------------------------
