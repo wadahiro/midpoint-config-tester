@@ -106,15 +106,28 @@ public final class Config {
             }
             if (!deltas.isEmpty()) {
                 api().modifyConfigurationRaw(type, stored.getOid(), deltas);
-                String now;
-                try {
-                    now = prism.xmlSerializer().serialize(existing().asPrismObject());
-                } catch (SchemaException e) {
-                    throw new IllegalStateException("config: cannot serialize " + this + ": " + e.getMessage(), e);
+                // The stored object gains version, metadata and operation records on every write, so its whole text
+                // never equals the changed text: what must be equal is what the change touched.
+                PrismObject<O> now = (PrismObject<O>) existing().asPrismObject();
+                List<String> missing = new ArrayList<>();
+                for (ItemDelta<?, ?> left : now.diff(target).getModifications()) {
+                    for (ItemDelta<?, ?> done : deltas) {
+                        if (left.getPath().isSubPathOrEquivalent(done.getPath())
+                                || done.getPath().isSubPathOrEquivalent(left.getPath())) {
+                            missing.add(String.valueOf(left.getPath()));
+                            break;
+                        }
+                    }
                 }
-                if (!changed.equals(now)) {
+                if (!missing.isEmpty()) {
+                    String text2;
+                    try {
+                        text2 = prism.xmlSerializer().serialize(now);
+                    } catch (SchemaException e) {
+                        text2 = String.valueOf(e);
+                    }
                     throw new IllegalStateException("config: replaced \"" + text + "\" in " + this
-                            + ", but the repository has:\n" + now);
+                            + ", but the repository differs at " + missing + ":\n" + text2);
                 }
             }
             return this;
