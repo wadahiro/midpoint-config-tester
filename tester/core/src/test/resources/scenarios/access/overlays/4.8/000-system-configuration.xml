@@ -208,6 +208,16 @@
                 <panelType>sampleWidget</panelType>
             </widget>
             <widget>
+                <identifier>assignmentsTable</identifier>
+                <display>
+                    <label>
+                        <orig>Assignments table</orig>
+                    </label>
+                </display>
+                <displayOrder>40</displayOrder>
+                <panelType>sampleTable</panelType>
+            </widget>
+            <widget>
                 <identifier>assignmentsChart</identifier>
                 <display>
                     <label>

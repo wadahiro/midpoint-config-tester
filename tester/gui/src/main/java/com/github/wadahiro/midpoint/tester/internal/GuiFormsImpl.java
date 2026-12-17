@@ -885,6 +885,7 @@ final class GuiFormsImpl implements GuiForms {
                 Object oid = value == null ? null : AssignmentTabs.call(value, "getOid");
                 Object name = value == null ? null : AssignmentTabs.call(value, "getName");
                 List<String> cells = new ArrayList<>();
+                List<String> drawn = new ArrayList<>();
                 List<Component> shown = new ArrayList<>();
                 if (rowItem instanceof MarkupContainer) {
                     for (Component cell : (MarkupContainer) rowItem) {
@@ -907,14 +908,17 @@ final class GuiFormsImpl implements GuiForms {
                             text = shownText(shown.get(i));
                         }
                         cells.add(text);
+                        drawn.add(text);
                     } else {
                         cells.add(null);
+                        // a column of its own (a cell drawn in populateItem) has no export value: what the GUI draws
+                        drawn.add(i < shown.size() ? shownText(shown.get(i)).trim() : "");
                     }
                 }
                 // a row that is no object (a certification item) is named by its first value
                 String first = cells.stream().filter(c -> c != null && !c.isEmpty()).findFirst().orElse(null);
                 rows.add(new ViewRow(oid == null ? null : oid.toString(),
-                        name != null ? name.toString() : oid != null ? oid.toString() : first, cells));
+                        name != null ? name.toString() : oid != null ? oid.toString() : first, cells, drawn));
             }
         }
         return new ViewTable(viewId, viewColumns, rows, false, rows.size());

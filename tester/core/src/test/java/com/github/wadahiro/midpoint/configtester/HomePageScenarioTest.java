@@ -31,7 +31,8 @@ class HomePageScenarioTest {
     void theWidgetsTheConfigurationShowsAreListedInThePagesOrder(MidPointConfigTester t) {
         HomePage home = t.actor("administrator").homePage();
 
-        assertThat(home.widgetIds()).containsExactly("peopleLink", "myAccesses", "greeting", "assignmentsChart");
+        assertThat(home.widgetIds()).containsExactly("peopleLink", "myAccesses", "greeting", "assignmentsChart",
+                "assignmentsTable");
         assertThat(home.hiddenWidgetIds()).containsExactly("retired");
         assertThat(home.widget("peopleLink").panelType()).isEqualTo("linkWidget");
         assertThat(home.widget("peopleLink").text()).isEqualTo("People");
@@ -148,6 +149,18 @@ class HomePageScenarioTest {
         // and back
         assertThat(t.actor("jack").locale((java.util.Locale) null).homePage().widget("myAccesses").link().label())
                 .isEqualTo("View all");
+    }
+
+    /** A custom widget's table draws the cells of some columns itself (no export value): they are read all the same. */
+    @Test
+    void aTableOfCustomColumnsIsReadWholeInTheGuisOrder(MidPointConfigTester t) {
+        HomePage.Widget table = t.actor("jack").homePage().widget("assignmentsTable");
+
+        assertThat(table.columns()).containsExactly("Identifier", "Summary", "Progress", "Due");
+        assertThat(table.rows()).hasSize(2);
+        assertThat(table.rows().get(0)).containsEntry("Identifier", "item-1").containsEntry("Summary", "Line item-1")
+                .containsEntry("Progress", "25%").containsEntry("Due", "2030-01-02");
+        assertThat(table.rows().get(1)).containsEntry("Progress", "50%");
     }
 
     @Test

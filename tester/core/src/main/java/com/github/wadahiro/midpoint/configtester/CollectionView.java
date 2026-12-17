@@ -26,7 +26,10 @@ import com.github.wadahiro.midpoint.tester.internal.GuiForms;
  * for (CollectionView.Row row : people) { ... }   // pages on by itself
  * }</pre>
  *
- * A column that is no value (an icon, a checkbox, the actions) is not in {@link #columns()}; asking for it fails.
+ * {@link #columns()} are the columns the GUI shows with a header, in its order; a cell's value is what the column
+ * exports, or for a column that is only drawn (a progress bar, a button's label) the text the GUI draws in the cell.
+ * A column without a header (an icon, a checkbox, the actions) is not one. The CSV export has only the columns the GUI
+ * exports. Two columns with the same header are told apart by position ({@link Row#values()} keeps the last).
  */
 public final class CollectionView implements Iterable<CollectionView.Row> {
 
@@ -133,7 +136,7 @@ public final class CollectionView implements Iterable<CollectionView.Row> {
 
     /** The headers of the columns that have a value, in the GUI's order. */
     public List<String> columns() {
-        return table.columns.stream().filter(c -> c.exportable).map(c -> c.header).collect(Collectors.toList());
+        return table.columns.stream().filter(c -> !c.header.isBlank()).map(c -> c.header).collect(Collectors.toList());
     }
 
     /** The rows, in the GUI's order (the view's sorting, else by name), every page of them. */
@@ -196,10 +199,16 @@ public final class CollectionView implements Iterable<CollectionView.Row> {
             throw new AssertionError(describe() + " may not export: the GUI shows no CSV export button (the user lacks the "
                     + "authorization http://midpoint.evolveum.com/xml/ns/public/security/authorization-ui-3#adminCSVexport)");
         }
-        List<String> columns = columns();
+        List<Integer> at = new ArrayList<>();
+        for (int i = 0; i < table.columns.size(); i++) {
+            if (table.columns.get(i).exportable) {
+                at.add(i);
+            }
+        }
         return java.util.stream.Stream.concat(
-                java.util.stream.Stream.of(columns.stream().map(CollectionView::csv).collect(Collectors.joining(","))),
-                stream().map(row -> columns.stream().map(c -> csv(row.column(c))).collect(Collectors.joining(","))));
+                java.util.stream.Stream.of(at.stream().map(i -> csv(table.columns.get(i).header))
+                        .collect(Collectors.joining(","))),
+                stream().map(row -> at.stream().map(i -> csv(row.cell(i))).collect(Collectors.joining(","))));
     }
 
     private static String csv(String value) {
@@ -226,6 +235,12 @@ public final class CollectionView implements Iterable<CollectionView.Row> {
             this.row = row;
         }
 
+        /** What the GUI shows in the cell of the column at the position (the column's export value, else what it draws). */
+        String cell(int position) {
+            String value = row.drawn.get(position);
+            return value == null ? "" : value;
+        }
+
         public String name() {
             return row.name;
         }
@@ -239,11 +254,7 @@ public final class CollectionView implements Iterable<CollectionView.Row> {
             for (int i = 0; i < table.columns.size(); i++) {
                 GuiForms.ViewColumn column = table.columns.get(i);
                 if (column.header.equals(header)) {
-                    if (!column.exportable) {
-                        throw new AssertionError("The column '" + header + "' of " + describe()
-                                + " has no value (an icon, a checkbox or the actions); its columns: " + columns());
-                    }
-                    String value = row.cells.get(i);
+                    String value = row.drawn.get(i);
                     return value == null ? "" : value;
                 }
             }

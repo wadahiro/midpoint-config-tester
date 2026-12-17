@@ -61,8 +61,10 @@ assertThat(form.canRead("emailAddress")).isTrue();
   in the GUI's order) and, for each column the GUI can export (a path column, an expression column, the name), the
   value its CSV export writes (the same models, in the session's locale). A view the user's menu does not list fails
   (with the views it lists); so does a column whose expression failed (the GUI shows the status instead of a value and
-  only logs the error; the read fails with it). Icon, checkbox and actions columns have no value: not in `columns()`,
-  and asking for one fails.
+  only logs the error; the read fails with it). `columns()` are the columns the GUI shows with a header, in its order:
+  a cell is the value the column exports, or, for a column that is only drawn (a progress bar, a deadline, a button's
+  label), the text the GUI draws in the cell. A column without a header (an icon, a checkbox, the actions) is not one.
+  The CSV export (`exportCsv()`) has only the columns the GUI exports, as the GUI's own export has them.
 
   ```java
   CollectionView people = t.actor("helpdesk").collectionView("people");
@@ -141,9 +143,10 @@ assertThat(form.canRead("emailAddress")).isTrue();
   ```
 
   - **The table** of a widget (a `DataTable`, as the previews and the campaigns widget of 4.10 have) is read as the
-    list is: `columns()` are the headers of the columns that have a value (an icon or a button column has none), and
-    `rows()` a `List<Map<header, value>>`, a value as the GUI's CSV export gets it (a column whose export has no value
-    is read from what the GUI draws in the cell). Only the first table of the widget is read, and a preview only as
+    list is: `columns()` are the headers of the columns the GUI shows, in its order (a column without a header, an icon or a
+    button, is not one), and `rows()` a `List<Map<header, value>>`: the value the column exports, or, for a column of
+    the widget's own that draws its cell itself (no export value: a progress bar, a date), the text the GUI draws in
+    the cell. Only the first table of the widget is read, and a preview only as
     many rows as it shows; a list read whole is `collectionView(id)`. Two columns with the same header keep the
     value of the last.
   - **The links** of a widget are the actions of its configuration the GUI drew as a button or a link: the "View all"

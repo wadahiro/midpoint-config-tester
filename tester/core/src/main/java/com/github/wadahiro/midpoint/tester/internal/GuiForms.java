@@ -499,11 +499,18 @@ public interface GuiForms {
         public final String oid;
         public final String name;
         public final List<String> cells;
+        /** What the GUI draws in each cell, in the columns' order (also of a column that has no export value). */
+        public final List<String> drawn;
 
         public ViewRow(String oid, String name, List<String> cells) {
+            this(oid, name, cells, cells);
+        }
+
+        public ViewRow(String oid, String name, List<String> cells, List<String> drawn) {
             this.oid = oid;
             this.name = name;
             this.cells = Collections.unmodifiableList(new ArrayList<>(cells));
+            this.drawn = Collections.unmodifiableList(new ArrayList<>(drawn));
         }
     }
 

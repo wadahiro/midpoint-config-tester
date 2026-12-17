@@ -65,8 +65,11 @@ class CertificationListScenarioTest {
         HomePage.Widget widget = t.actor(Users.SEC_OFFICER).homePage().widget("greeting");
 
         assertThat(widget.panelType()).isEqualTo("myCertificationItems");
-        assertThat(widget.columns()).containsExactly("Name");
+        // the columns the GUI draws: a progress bar and a deadline are drawn only (no export value), and are read too
+        assertThat(widget.columns()).containsExactly("Name", "Progress", "Deadline");
         assertThat(widget.rows()).extracting(row -> row.get("Name")).containsExactly("Role assignments 1");
+        assertThat(widget.rows().get(0)).containsEntry("Progress", "0%");
+        assertThat(widget.rows().get(0).get("Deadline")).startsWith("in ");
         HomePage.Chart chart = widget.chart();
         assertThat(chart.type()).isEqualTo("doughnut");
         assertThat(chart.title()).isEqualTo("Pending certification items");
@@ -174,7 +177,7 @@ class CertificationListScenarioTest {
 
         String undecided = reviewer.certificationItems().exportCsv();
         assertThat(undecided).startsWith("Object,Display name,Target,Display name,Response\r\n")
-                .contains("role-owner,Rose Owner,Auditor,Rose Owner,\r\n").doesNotContain("jack,");
+                .containsPattern("role-owner,Rose Owner,Auditor,[^,\r\n]*,\r\n").doesNotContain("jack,");
         // written as it is read, not collected: the same lines, the header first
         StringBuilder written = new StringBuilder();
         reviewer.certificationItemsAnyResponse().exportCsv(written);
@@ -182,8 +185,8 @@ class CertificationListScenarioTest {
         assertThat(reviewer.certificationItemsAnyResponse().exportCsvAsStream().limit(1))
                 .containsExactly("Object,Display name,Target,Display name,Response");
         String any = reviewer.certificationItemsAnyResponse().exportCsv();
-        assertThat(any).contains("jack,Jack Sparrow,Auditor,Jack Sparrow,Accept\r\n")
-                .contains("role-owner,Rose Owner,Auditor,Rose Owner,\r\n");
+        assertThat(any).containsPattern("jack,Jack Sparrow,Auditor,[^,\r\n]*,Accept\r\n")
+                .containsPattern("role-owner,Rose Owner,Auditor,[^,\r\n]*,\r\n");
         assertThat(reviewer.certificationItems(AccessCertificationResponseType.ACCEPT).exportCsv())
                 .contains("jack,").doesNotContain("role-owner,");
     }

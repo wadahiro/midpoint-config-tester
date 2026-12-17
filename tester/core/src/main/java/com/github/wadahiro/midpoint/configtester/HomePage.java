@@ -106,13 +106,19 @@ public final class HomePage {
             return widget.value;
         }
 
-        /** The headers of the table's columns that have a value; empty when the widget has no table. */
+        /**
+         * The headers of the table's columns, in the GUI's order (a column without a header, an icon or a button, is not
+         * one); empty when the widget has no table.
+         */
         public List<String> columns() {
-            return widget.table == null ? List.of() : widget.table.columns.stream().filter(c -> c.exportable)
+            return widget.table == null ? List.of() : widget.table.columns.stream().filter(c -> !c.header.isBlank())
                     .map(c -> c.header).collect(Collectors.toList());
         }
 
-        /** The rows the widget's table shows (a preview's own size), each by column header. */
+        /**
+         * The rows the widget's table shows (a preview's own size), each by column header: the value the column exports,
+         * or for a column of the widget's own (a cell it draws itself) what the GUI draws in the cell.
+         */
         public List<Map<String, String>> rows() {
             List<Map<String, String>> out = new ArrayList<>();
             if (widget.table == null) {
@@ -122,8 +128,8 @@ public final class HomePage {
                 Map<String, String> cells = new LinkedHashMap<>();
                 for (int i = 0; i < widget.table.columns.size(); i++) {
                     GuiForms.ViewColumn column = widget.table.columns.get(i);
-                    if (column.exportable) {
-                        String value = row.cells.get(i);
+                    if (!column.header.isBlank()) {
+                        String value = row.drawn.get(i);
                         cells.put(column.header, value == null ? "" : value);
                     }
                 }
