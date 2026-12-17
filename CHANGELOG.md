@@ -1,3 +1,10 @@
+# [0.27.0](https://github.com/wadahiro/midpoint-config-tester/compare/v0.26.0...v0.27.0) (2026-12-17)
+
+
+### Features
+
+* **gui:** read the charts of a home page widget and the decisions of certification items ([7f34b8d](https://github.com/wadahiro/midpoint-config-tester/commit/7f34b8d4968acf64c2c0c8a224c7ac04499a1724))
+
 # [0.26.0](https://github.com/wadahiro/midpoint-config-tester/compare/v0.25.0...v0.26.0) (2026-12-17)
 
 
