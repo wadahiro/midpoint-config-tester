@@ -9,13 +9,50 @@ on:
   workflow_call:
 
 jobs:
+  # The dependencies of every line, and the plugins of the build and of the release, resolved once without building
+  # anything, and cached: the line jobs below and the release job only read that cache, so they do not all go to
+  # Evolveum's repository and Central at once (and when those are down, this job fails alone and early). What stays for
+  # the line jobs is the little Surefire resolves when it runs the tests (the JUnit platform of the line).
+  deps:
+    name: dependencies
+    runs-on: ubuntu-latest
+    env:
+      MAVEN_ARGS: -gs ${{ github.workspace }}/.github/maven-settings.xml
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          # JDK 21 resolves every line, as the release builds them
+          java-version: 21
+      # saved after the job succeeds, and only when the key (the POMs) has no cache yet
+      - id: cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: maven-deps-${{ hashFiles('**/pom.xml') }}
+          restore-keys: |
+            maven-deps-
+      # the dependencies and plugins of all the modules, with the profiles of the lines after 4.8 and of the release
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: mvn -B dependency:go-offline -Pnon-lts,release
+      # the plugins the release runs by name, which go-offline does not resolve
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: mvn -B -N -Pnon-lts clean:help versions:help deploy:help
+      # the provider Surefire loads to run JUnit tests (the version of maven-surefire-plugin in the root pom.xml: change both together)
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: mvn -B -N org.apache.maven.plugins:maven-dependency-plugin:3.7.0:get -Dartifact=org.apache.maven.surefire:surefire-junit-platform:3.5.2
+
   test:
+    needs: deps
     # One job per midPoint line, on the JDK midPoint recommends for it (its release notes): the line module (the shared
     # tests on a real midPoint with an in-memory PostgreSQL, pgmem), its static checks and the examples on it, with the
     # modules they need (-am). Maven runs on that JDK, and so do the tests. Every line, the ones after 4.8 too
     # (-Pnon-lts, which adds their modules): the jobs run side by side.
     name: test (${{ matrix.line }}, JDK ${{ matrix.java }})
     runs-on: ubuntu-latest
+    env:
+      MAVEN_ARGS: -gs ${{ github.workspace }}/.github/maven-settings.xml
     strategy:
       # every line's result, not only the first failure
       fail-fast: false
@@ -57,21 +94,15 @@ jobs:
           java-version: |
             21
             ${{ matrix.java }}
-      # the Maven repository, one cache per line: setup-java's cache has one key for all the jobs, which run side by
-      # side, so only the first to finish saved it, with its own line's dependencies alone. The key changes with the
-      # POMs, which every release changes (the versions), so a miss restores the latest one of the line instead of
-      # downloading everything
-      - uses: actions/cache@v4
+      # the Maven repository of the deps job, only read: a miss (new POMs) restores the latest one
+      - uses: actions/cache/restore@v4
         with:
           path: ~/.m2/repository
-          key: maven-${{ matrix.line }}-${{ hashFiles('**/pom.xml') }}
+          key: maven-deps-${{ hashFiles('**/pom.xml') }}
           restore-keys: |
-            maven-${{ matrix.line }}-
+            maven-deps-
       - if: matrix.installed
         run: mvn -B install -DskipTests -Pnon-lts -pl ${{ matrix.modules }} -am
         env:
           JAVA_HOME: ${{ env.JAVA_HOME_21_X64 }}
       - run: mvn -B test -Pnon-lts -pl ${{ matrix.modules }} ${{ !matrix.installed && '-am' || '' }}
-      # what the jobs build is not a dependency to keep: the next run builds it again
-      - if: always()
-        run: rm -rf ~/.m2/repository/io/github/wadahiro/midpoint

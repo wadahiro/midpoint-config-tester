@@ -91,6 +91,15 @@
     </properties>
 
     <repositories>
+        <!-- Central first: Maven asks the repositories of a POM in order, Central last unless it is declared, so every
+             dependency would ask Evolveum's repository first, and fail with it when it is down -->
+        <repository>
+            <id>central</id>
+            <url>https://repo.maven.apache.org/maven2</url>
+            <snapshots>
+                <enabled>false</enabled>
+            </snapshots>
+        </repository>
         <repository>
             <id>evolveum</id>
             <name>Evolveum Public Releases</name>

@@ -26,8 +26,11 @@ jobs:
     env:
       # every mvn call of the release (versions:set as well as deploy) takes these: Maven 3.9 reads MAVEN_ARGS. All
       # lines, and where the deployment goes: Central (the profile release), or the checkout of the branch mvn-repo.
-      # (maven-semantic-release takes only "deploy" as its target and adds -DskipTests itself.)
+      # (maven-semantic-release takes only "deploy" as its target and adds -DskipTests itself.) -gs, the global settings,
+      # for the Central mirror of the CI: the plugin passes --settings itself (the user settings of setup-java, with the
+      # server and the GPG key), which a -s here would replace.
       MAVEN_ARGS: >-
+        -gs ${{ github.workspace }}/.github/maven-settings.xml
         -Pnon-lts
         ${{ vars.RELEASE_TO_CENTRAL == 'true'
         && '-Prelease -DautoPublish=true -DwaitUntil=published'
@@ -52,15 +55,14 @@ jobs:
           server-password: MAVEN_CENTRAL_PASSWORD
           gpg-private-key: ${{ vars.RELEASE_TO_CENTRAL == 'true' && secrets.GPG_PRIVATE_KEY || '' }}
           gpg-passphrase: MAVEN_GPG_PASSPHRASE
-      # the Maven repository, in a cache of its own (the line jobs of ci.yml keep one each). The key changes with the
-      # POMs, which every release changes (the versions): a miss restores the latest release cache, or the 4.8 line's
-      - uses: actions/cache@v4
+      # the Maven repository of the deps job of ci.yml (the test job of this run), only read: the POMs are the same
+      # until semantic-release sets the versions
+      - uses: actions/cache/restore@v4
         with:
           path: ~/.m2/repository
-          key: maven-release-${{ hashFiles('**/pom.xml') }}
+          key: maven-deps-${{ hashFiles('**/pom.xml') }}
           restore-keys: |
-            maven-release-
-            maven-4.8-
+            maven-deps-
       - uses: cycjimmy/semantic-release-action@v4
         id: semantic
         with:
@@ -83,6 +85,3 @@ jobs:
           git add -A
           git commit -m "chore: release ${{ steps.semantic.outputs.new_release_version }}"
           git push origin HEAD:mvn-repo
-      # what the release built is not a dependency to keep
-      - if: always()
-        run: rm -rf ~/.m2/repository/io/github/wadahiro/midpoint

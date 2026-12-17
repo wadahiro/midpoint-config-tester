@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The Maven settings of the CI jobs: Central comes from Google's mirror of it, which does not throttle the shared
+     runners as Central does. Only the CI and the release use it (-gs, MAVEN_ARGS: the global settings, beside the user settings of the release
+     with its server): a mirror in a POM would bind every user. -->
+<settings xmlns="http://maven.apache.org/SETTINGS/1.2.0">
+    <mirrors>
+        <mirror>
+            <id>central-google</id>
+            <name>Google's mirror of Maven Central</name>
+            <url>https://maven-central.storage-download.googleapis.com/maven2/</url>
+            <mirrorOf>central</mirrorOf>
+        </mirror>
+    </mirrors>
+</settings>
