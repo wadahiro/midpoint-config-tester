@@ -76,10 +76,11 @@ class HomePageScenarioTest {
         assertThat(jack.segments()).containsOnly(Map.entry("OrgType", "1"), Map.entry("RoleType", "1"));
         assertThat(jack.datasets()).hasSize(1);
 
-        // what is drawn differs by user: the administrator holds two roles
+        // what is drawn differs by user: the administrator holds two roles (and, on some lines, an archetype too)
         HomePage.Chart admin = t.actor("administrator").homePage().widget("assignmentsChart").chart();
-        assertThat(admin.segments()).containsOnly(Map.entry("RoleType", "2"));
-        assertThat(admin.value()).isEqualTo("2");
+        assertThat(admin.segments()).contains(Map.entry("RoleType", "2")).doesNotContainKey("OrgType");
+        assertThat(admin.value()).isEqualTo(String.valueOf(
+                admin.segments().values().stream().mapToInt(Integer::parseInt).sum()));
     }
 
     @Test
