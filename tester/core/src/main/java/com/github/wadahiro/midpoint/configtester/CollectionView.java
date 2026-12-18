@@ -26,8 +26,10 @@ import com.github.wadahiro.midpoint.tester.internal.GuiForms;
  * for (CollectionView.Row row : people) { ... }   // pages on by itself
  * }</pre>
  *
- * {@link #columns()} are the columns the GUI shows with a header, in its order; a cell's value is what the column
- * exports, or for a column that is only drawn (a progress bar, a button's label) the text the GUI draws in the cell.
+ * {@link #columns()} are the columns the GUI shows with a header, in its order; a cell's value is the text the page
+ * draws in it (its visible labels), else what the column exports: a cell that draws nothing (a reference to an object
+ * that is deleted) is empty, never the component's class name. A column that is only drawn (a progress bar, a deadline)
+ * has no export value, so it is read from what is drawn.
  * A column without a header (an icon, a checkbox, the actions) is not one. The CSV export has only the columns the GUI
  * exports. Two columns with the same header are told apart by position ({@link Row#values()} keeps the last).
  */
@@ -208,7 +210,7 @@ public final class CollectionView implements Iterable<CollectionView.Row> {
         return java.util.stream.Stream.concat(
                 java.util.stream.Stream.of(at.stream().map(i -> csv(table.columns.get(i).header))
                         .collect(Collectors.joining(","))),
-                stream().map(row -> at.stream().map(i -> csv(row.cell(i))).collect(Collectors.joining(","))));
+                stream().map(row -> at.stream().map(i -> csv(row.exported(i))).collect(Collectors.joining(","))));
     }
 
     private static String csv(String value) {
@@ -235,9 +237,9 @@ public final class CollectionView implements Iterable<CollectionView.Row> {
             this.row = row;
         }
 
-        /** What the GUI shows in the cell of the column at the position (the column's export value, else what it draws). */
-        String cell(int position) {
-            String value = row.drawn.get(position);
+        /** What the column exports for the cell at the position (the CSV export's value). */
+        String exported(int position) {
+            String value = row.cells.get(position);
             return value == null ? "" : value;
         }
 

@@ -387,11 +387,18 @@ final class GuiFormsImpl implements GuiForms {
     /** The page opened in a WicketTester of its own as the user, its URL decided first, and what to do with it. */
     private <T> T openPage(String user, String what, Class<? extends Page> pageClass, PageParameters parameters,
             java.util.function.Function<WicketTester, T> action) {
+        return openPage(user, what, pageClass, parameters, tester -> { }, action);
+    }
+
+    /** {@link #openPage} with {@code before} run on the session first (a storage the page reads as it starts). */
+    private <T> T openPage(String user, String what, Class<? extends Page> pageClass, PageParameters parameters,
+            java.util.function.Consumer<WicketTester> before, java.util.function.Function<WicketTester, T> action) {
         MidPointApplication app = application(mp);
         return mp.queryAs(user, null, what + " of " + (user == null ? "the administrator" : user), (task, result) -> {
             WicketTester tester = new WicketTester(app, initializer.getServletContext(), false);
             tester.getSession().setLocale(GuiForms.locale());
             decide(pageClass, LINE.mountUrl(pageClass), user);
+            before.accept(tester);
             // the GUI answers an exception with its error page: the cause is what the test needs to see
             Throwable[] failure = { null };
             org.apache.wicket.request.cycle.IRequestCycleListener listener =
@@ -470,15 +477,36 @@ final class GuiFormsImpl implements GuiForms {
                 labels.add(label.getDefaultModelObjectAsString().trim());
             }
         });
-        return labels.isEmpty() && component.getDefaultModel() != null
-                ? component.getDefaultModelObjectAsString() : String.join(" ", labels);
+        if (labels.isEmpty() && component.getDefaultModel() != null) {
+            String text = component.getDefaultModelObjectAsString();
+            // the model's text only when it is a text: an object's default text (a class name and a hash) is what a cell
+            // that draws nothing (a reference to a deleted object) has
+            return unusable(text) ? "" : text;
+        }
+        return String.join(" ", labels);
+    }
+
+    /** The visible texts the cell draws (its labels, joined by a space); empty when it draws none. */
+    private static String drawnText(Component cell) {
+        if (!(cell instanceof MarkupContainer)) {
+            return "";
+        }
+        List<String> labels = new ArrayList<>();
+        ((MarkupContainer) cell).visitChildren(org.apache.wicket.markup.html.basic.Label.class, (label, visit) -> {
+            if (label.isVisibleInHierarchy() && !label.getDefaultModelObjectAsString().isBlank()) {
+                labels.add(label.getDefaultModelObjectAsString().trim());
+            }
+        });
+        return String.join(" ", labels);
     }
 
     @Override
     public List<CampaignTile> certificationCampaigns(String user) {
         Class<? extends Page> page = pageOf(CERTIFICATION_PAGES + "PageMyActiveCampaigns",
                 "Reading the campaigns the GUI lists needs midPoint 4.10 or later");
-        return openPage(user, "my active campaigns", page, new PageParameters(), tester -> {
+        return openPage(user, "my active campaigns", page, new PageParameters(), tester -> showCampaignsBefore(tester, "TILE"),
+                tester -> {
+            showCampaignsAfter(tester, "TILE");
             List<CampaignTile> tiles = new ArrayList<>();
             tester.getLastRenderedPage().visitChildren(Component.class, (component, visit) -> {
                 if (!isTile(component)) {
@@ -501,6 +529,74 @@ final class GuiFormsImpl implements GuiForms {
             });
             return tiles;
         });
+    }
+
+    @Override
+    public ViewTable certificationCampaignsTable(String user, int page, int pageSize) {
+        Class<? extends Page> pageClass = pageOf(CERTIFICATION_PAGES + "PageMyActiveCampaigns",
+                "Reading the campaigns the GUI lists needs midPoint 4.10 or later");
+        return openPage(user, "my active campaigns", pageClass, new PageParameters(),
+                tester -> showCampaignsBefore(tester, "TABLE"), tester -> {
+                    showCampaignsAfter(tester, "TABLE");
+                    return table(tester, "certification campaigns", page, pageSize);
+                });
+    }
+
+    /**
+     * The storage of the campaigns page's view ({@code CertCampaignsStorage}) of the holder: the session (up to 4.10) or
+     * the page, which holds it in the storage of the browser tab (4.11 and later); null when it has none.
+     */
+    private static Object campaignsStorage(Object holder) {
+        Object storage = AssignmentTabs.call(AssignmentTabs.call(holder, "getSessionStorage"), "getCertCampaigns");
+        return storage != null ? storage
+                : AssignmentTabs.call(AssignmentTabs.call(holder, "getBrowserTabSessionStorage"), "getCertCampaigns");
+    }
+
+    /** Whether the storage of the campaigns page's view holds the view ({@code TILE}, {@code TABLE}) or was set to it. */
+    private static boolean setCampaignsView(Object storage, String view) {
+        try {
+            Class<?> toggle = Class.forName("com.evolveum.midpoint.gui.impl.component.tile.ViewToggle", false,
+                    GuiFormsImpl.class.getClassLoader());
+            Object wanted = toggle.getMethod("valueOf", String.class).invoke(null, view);
+            if (wanted.equals(AssignmentTabs.call(storage, "getViewToggle"))) {
+                return false;
+            }
+            storage.getClass().getMethod("setViewToggle", toggle).invoke(storage, wanted);
+            return true;
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError("Cannot set the campaigns page to its " + view + " view: " + e, e);
+        }
+    }
+
+    /**
+     * The campaigns page set to show tiles or a table: the page keeps the toggle in a storage and starts with what it
+     * holds, as its own toggle sets it. Set in the session before the page starts where the session has the storage;
+     * otherwise (4.11, the storage is the page's) once it has started, and the page is rendered again.
+     */
+    private static void showCampaignsBefore(WicketTester tester, String view) {
+        Object storage = campaignsStorage(tester.getSession());
+        if (storage != null) {
+            setCampaignsView(storage, view);
+        }
+    }
+
+    private static void showCampaignsAfter(WicketTester tester, String view) {
+        Page rendered = tester.getLastRenderedPage();
+        Object storage = campaignsStorage(rendered);
+        if (storage == null) {
+            throw new AssertionError("The campaigns page (" + rendered.getClass().getSimpleName()
+                    + ") has no storage of its view to set");
+        }
+        if (setCampaignsView(storage, view)) {
+            // the page's toggle model holds what it loaded: let it load again
+            rendered.visitChildren(Component.class, (component, visit) -> {
+                Object model = AssignmentTabs.call(component, "getViewToggleModel");
+                if (model instanceof org.apache.wicket.model.IModel) {
+                    ((org.apache.wicket.model.IModel<?>) model).detach();
+                }
+            });
+            tester.startPage(rendered);
+        }
     }
 
     @Override
@@ -907,8 +1003,13 @@ final class GuiFormsImpl implements GuiForms {
                             // the column's export model has no value (a panel column): what the GUI draws in the cell
                             text = shownText(shown.get(i));
                         }
+                        if (unusable(text)) {
+                            text = "";
+                        }
                         cells.add(text);
-                        drawn.add(text);
+                        // what the page shows is what the cell draws; a cell that draws no text has the export value
+                        String shownInCell = i < shown.size() ? drawnText(shown.get(i)) : "";
+                        drawn.add(shownInCell.isEmpty() ? text : shownInCell);
                     } else {
                         cells.add(null);
                         // a column of its own (a cell drawn in populateItem) has no export value: what the GUI draws

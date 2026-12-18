@@ -191,6 +191,48 @@ class CertificationListScenarioTest {
                 .contains("jack,").doesNotContain("role-owner,");
     }
 
+    /**
+     * A case whose object is deleted after the campaign starts: the page draws no name for it (4.10 nothing, 4.11 the
+     * OID), and the table reads what the page draws, never the cell component's class name.
+     */
+    @Test
+    void aCellOfADeletedObjectIsEmpty(MidPointConfigTester t) {
+        t.user(Users.JACK).assign(Roles.AUDITOR);
+        t.user(Users.ROLE_OWNER).assign(Roles.AUDITOR);
+        t.certification(CertificationDefinitions.ROLE_ASSIGNMENTS).start();
+        String deletedOid = t.user(Users.JACK).oid();
+        t.user(Users.JACK).delete();
+
+        CollectionView items = t.actor(Users.SEC_OFFICER).certificationItems();
+
+        assertThat(items.count()).isEqualTo(2);
+        assertThat(items.row("role-owner").column("Object")).isEqualTo("role-owner");
+        CollectionView.Row deleted = items.stream().filter(row -> !"role-owner".equals(row.column("Object")))
+                .findFirst().orElseThrow();
+        assertThat(deleted.column("Object")).isIn("", deletedOid);
+        assertThat(deleted.column("Target")).isEqualTo("Auditor");
+        assertThat(deleted.toString()).doesNotContain("@");
+    }
+
+    /**
+     * The campaigns page remembers a tile or a table view, and may start with a table: the tiles are read after the page
+     * is set to them, and the table has its own read, with the table's columns.
+     */
+    @Test
+    void theCampaignsAreReadAsTilesAndAsATable(MidPointConfigTester t) {
+        t.user(Users.JACK).assign(Roles.AUDITOR);
+        t.certification(CertificationDefinitions.ROLE_ASSIGNMENTS).start();
+        Actor reviewer = t.actor(Users.SEC_OFFICER);
+
+        assertThat(reviewer.certificationCampaigns().names()).containsExactly("Role assignments 1");
+        CollectionView table = reviewer.certificationCampaignsTable();
+        assertThat(table.names()).containsExactly("Role assignments 1");
+        assertThat(table.columns()).contains("Name");
+        // each read sets the view it needs: the table first or the tiles first make no difference
+        assertThat(reviewer.certificationCampaigns().names()).containsExactly("Role assignments 1");
+        assertThat(reviewer.certificationCampaignsTable().count()).isEqualTo(1);
+    }
+
     /** The language set for the user is the page's: the column headers are midPoint's translations for it. */
     @Test
     void theHeadersAreInTheLanguageOfTheReviewer(MidPointConfigTester t) {

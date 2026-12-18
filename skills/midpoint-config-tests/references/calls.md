@@ -54,8 +54,8 @@ From section 5 of the skill (`SKILL.md`): sources, users, focuses, GUI actors, m
     `panelId` / `collectionId`), `targetUrl()`, `panelId()`; only an action the GUI drew; may the user open where it leads: `t.actor(user).canOpen(link)`
   - the GUI's language for a user (default: the JVM's): `t.actor(user).locale(Locale.JAPANESE)` / `.locale("ja")`, for the rest of the
     test and for every GUI read and form of the user (not the model's messages); `locale(null)` resets it
-  - what a reviewer's certification pages list (4.10+): `t.actor(user).certificationCampaigns()` (tiles: `names()`,
-    `campaign(n).state()/text("stage")`) and `.certificationItems([campaign])` (a table read as `collectionView`); not the
+  - what a reviewer's certification pages list (4.10+): `t.actor(user).certificationCampaigns()` (tiles, whatever view the page starts with: `names()`,
+    `campaign(n).state()/text("stage")`) and `.certificationCampaignsTable()` (the table view of the campaigns) and `.certificationItems([campaign])` (a table read as `collectionView`; a cell the page draws nothing in, e.g. an object deleted after the start, is empty); not the
     review actions (`t.certification()`). The page's filter on the response starts with NO_RESPONSE (a decided item is not
     listed); `row(name).column("Response")` is the decision (empty: none yet); the decided ones:
     `certificationItems(AccessCertificationResponseType.ACCEPT)` / `certificationItems(campaign, response)`, every item:

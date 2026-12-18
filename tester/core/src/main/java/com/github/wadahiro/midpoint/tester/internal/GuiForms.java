@@ -635,6 +635,14 @@ public interface GuiForms {
     List<CampaignTile> certificationCampaigns(String user);
 
     /**
+     * The campaigns of the same page in its table view (4.10 and later): the page remembers whether it shows tiles or a
+     * table in the session, and the deployment may start it with a table, so the tile view is set first by
+     * {@link #certificationCampaigns} and the table view here, as the page's toggle sets them. Read as
+     * {@link #collectionView} reads a list.
+     */
+    ViewTable certificationCampaignsTable(String user, int page, int pageSize);
+
+    /**
      * The certification items the GUI's "My certification items" lists for the user (4.10 and later), of the campaign
      * (by OID; null: of every active campaign), read from the table of the rendered page as {@link #collectionView}
      * reads a list. The page's search bar filters on the response of the items, NO_RESPONSE (the items nobody decided)

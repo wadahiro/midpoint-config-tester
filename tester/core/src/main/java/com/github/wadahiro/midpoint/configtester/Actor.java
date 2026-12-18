@@ -219,6 +219,18 @@ public final class Actor {
     }
 
     /**
+     * The campaigns of the same page as a table (its table view: the campaigns with the columns it shows, read as
+     * {@link #collectionView} reads a list), for a deployment that shows the page as a table, or a test of the table's
+     * columns. {@link #certificationCampaigns()} reads the tiles; each sets the page's view first, so what the page
+     * starts with (a deployment's default) does not matter.
+     */
+    public CollectionView certificationCampaignsTable() {
+        explainAuthorizations();
+        return new CollectionView(name, CollectionView.PAGE_SIZE, (page, size) ->
+                tester.guiFormsOf(name).certificationCampaignsTable(name, page, size));
+    }
+
+    /**
      * The certification items the GUI's "My certification items" lists for the user (4.10 and later), of every active
      * campaign, read from the table of the rendered page as {@link #collectionView} reads a list. The page's search bar
      * filters on the response of the items and starts with NO_RESPONSE, so this lists the items not decided yet: an

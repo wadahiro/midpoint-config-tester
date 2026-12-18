@@ -97,6 +97,18 @@ assertThat(form.canRead("emailAddress")).isTrue();
   assertThat(t.actor("sec-officer").certificationItems().row("jack").column("Target")).isEqualTo("Auditor");
   ```
 
+  The campaigns page remembers in the session whether it shows **tiles or a table**, and a deployment may start it as a
+  table, in which a read of the tiles finds none: `certificationCampaigns()` sets the page to its tiles before it
+  starts, so the deployment's default does not matter, and `certificationCampaignsTable()` reads the table view (the
+  campaigns with the columns it shows, as `collectionView` reads a list: `names()`, `row(name).column("State")`,
+  `columns()`).
+
+  A cell is the text the page draws in it: what the page shows for the reference to an object deleted after the
+  campaign started is what is read (4.10 draws nothing, so the cell is empty; 4.11 draws the object's OID, so the cell
+  is the OID), never the class name of the cell's component. For a cell that draws no text, the column's export value
+  is read; the CSV export has what the columns export. The test is what the page shows, so a value the page draws that
+  you would not expect (the OID) is the page's.
+
   The reviewer's page has a filter on the **response** of the items (the search bar's), which starts with `NO_RESPONSE`:
   the items nobody decided, so a decided item is not listed. The table has a record for each item, and the decision of
   each is a cell of its row: `row(name).column("Response")` ("Accept", "Revoke"...; empty: not decided yet). To list the
