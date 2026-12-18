@@ -1,3 +1,10 @@
+## [0.28.1](https://github.com/wadahiro/midpoint-config-tester/compare/v0.28.0...v0.28.1) (2026-12-18)
+
+
+### Bug Fixes
+
+* **gui:** read the campaigns page in its table view and cells that draw nothing ([8ce8ff5](https://github.com/wadahiro/midpoint-config-tester/commit/8ce8ff5da94ef9f9cc77f0649c87aac734a90a26))
+
 # [0.28.0](https://github.com/wadahiro/midpoint-config-tester/compare/v0.27.0...v0.28.0) (2026-12-17)
 
 
