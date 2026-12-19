@@ -167,7 +167,7 @@ only through `t.clock().runDue()` or `t.task(name).run()` (interval and cron, by
   as its first test (reads only). `withData` rows are one operation with one kind of expected result, no `if` on the
   row. Read `references/kotest.md` before writing a Kotest spec.
 - **Calls** (the full list is `references/calls.md`, read it before writing a test; the reference is https://github.com/wadahiro/midpoint-config-tester/blob/main/docs/guide/writing-tests-junit.md and the pages it links):
-  - sources and targets: `t.source(r).add(name, attrs)`, `.modify`, `.delete`; `t.reconcile(r)`; `t.target(r).account(n)`
+  - sources and targets: `t.source(r).add(name, attrs)`, `.modify`, `.delete`; `t.reconcile(r)` (every account, and the deleted ones); `t.importAccount(r, name)` (one account: no task, faster; use it when the test changed or added known accounts and deleted none; the default account type; `t.importFromResource(r, kind, intent, name)` for an entitlement, a generic object or another intent, with intent null for the kind's default); `t.target(r).account(n)`
   - tasks: `t.task(name).run()`; a task shipped suspended: `t.task(name).resume()`, then `t.task(name).run()` on its
     own line (a verb is a statement: never chain onto an `Effects`; in Kotlin `.run()` there is the standard
     library's); an operator's Suspend: `t.task(name).suspend()`; stopped in the middle: `.stopAfter(n).run()`

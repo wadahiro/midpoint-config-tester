@@ -2,7 +2,7 @@
 
 From section 5 of the skill (`SKILL.md`): sources, users, focuses, GUI actors, mails, audit and the rest. The task rules (outcomes, `runDue()`) are in `SKILL.md`.
 
-  - sources and targets: `t.source(r).add(name, attrs)`, `.modify`, `.delete`; `t.reconcile(r)`; `t.target(r).account(n)`
+  - sources and targets: `t.source(r).add(name, attrs)`, `.modify`, `.delete`; `t.reconcile(r)` (every account, and the deleted ones); `t.importAccount(r, name)` (one account: no task, faster; use it when the test changed or added known accounts and deleted none; the default account type; `t.importFromResource(r, kind, intent, name)` for an entitlement, a generic object or another intent, with intent null for the kind's default); `t.target(r).account(n)`
   - users: `t.user(n).exists().hasItem(path, v).hasAssignment(r).hasAccountOn(r).isEnabled()/isDisabled()/isArchived()`;
     `values(path)` for extension items; `hasAssignment(r)` is the default relation, a manager's
     `hasAssignment(r, SchemaConstants.ORG_MANAGER)`; an assignment with a validity:

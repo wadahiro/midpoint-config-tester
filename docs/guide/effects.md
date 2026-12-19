@@ -11,7 +11,7 @@ scripts](environment.md#provisioning-scripts-and-additional-connectors)) and rea
 below midPoint's cache, for looking into what a configuration costs. Selections narrow and check like `t.mails()`.
 
 Every verb that makes midPoint work returns the `Effects` of its call: a focus's `add`/`modify`/`delete`/`assign`/
-`unassign`/`recompute`, `modify(m -> m.password(...))`, `Task.run`/`resume`, `t.reconcile`, `t.importAccounts`, the clock's `runDue` and scanners, a request's
+`unassign`/`recompute`, `modify(m -> m.password(...))`, `Task.run`/`resume`, `t.reconcile`, `t.importAccounts`, `t.importAccount`, the clock's `runDue` and scanners, a request's
 `assign`/`unassign`, the decisions on work items and reviews, and a campaign's stages. Claim what midPoint derived
 (the accounts and their attributes, the mails, the changes of other objects), not what the test passed in: after
 `assign("Auditor")` succeeded, `hasAssignment("Auditor")` holds by construction and says nothing about the configuration, so

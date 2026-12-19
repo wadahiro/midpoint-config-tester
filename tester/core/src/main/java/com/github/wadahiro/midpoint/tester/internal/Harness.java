@@ -30,11 +30,13 @@ public interface Harness {
     void checkResource(String oid, Task task, OperationResult result) throws Exception;
 
     /**
-     * Imports one account from the resource, as the "import" action in the GUI does; the account is found by the value
-     * of its naming attribute (e.g. {@code icfs:name} or {@code ri:dn}).
+     * Imports one object from the resource, as the "import" action in the GUI does; the object is found by the value
+     * of its naming attribute (e.g. {@code icfs:name} or {@code ri:dn}) among the objects of the kind and intent (a null
+     * intent is the default one of the kind). A null naming attribute is the one the resource's definition of that
+     * object type names (else {@code icfs:name}).
      */
-    void importOneAccount(String resourceOid, QName namingAttribute, String accountName, Task task, OperationResult result)
-            throws Exception;
+    void importOneObject(String resourceOid, com.evolveum.midpoint.xml.ns._public.common.common_3.ShadowKindType kind,
+            String intent, QName namingAttribute, String name, Task task, OperationResult result) throws Exception;
 
     /**
      * Drops in-memory state that would no longer match the database after it was reset: the repository's own ID maps

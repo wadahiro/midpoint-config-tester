@@ -12,6 +12,7 @@ import org.springframework.test.context.TestContextManager;
 
 import com.evolveum.midpoint.common.refinery.RefinedAttributeDefinition;
 import com.evolveum.midpoint.common.refinery.RefinedObjectClassDefinition;
+import com.evolveum.midpoint.common.refinery.RefinedResourceSchema;
 import com.evolveum.midpoint.common.refinery.RefinedResourceSchemaImpl;
 import com.evolveum.midpoint.model.test.AbstractModelIntegrationTest;
 import com.evolveum.midpoint.model.test.DummyTransport;
@@ -19,6 +20,7 @@ import com.evolveum.midpoint.prism.PrismObject;
 import com.evolveum.midpoint.prism.query.ObjectQuery;
 import com.evolveum.midpoint.repo.api.CacheDispatcher;
 import com.evolveum.midpoint.repo.sql.data.common.dictionary.ExtItemDictionary;
+import com.evolveum.midpoint.schema.constants.SchemaConstants;
 import com.evolveum.midpoint.schema.result.OperationResult;
 import com.evolveum.midpoint.task.api.Task;
 import com.evolveum.midpoint.task.quartzimpl.TaskManagerQuartzImpl;
@@ -135,25 +137,33 @@ public class Harness40 extends AbstractModelIntegrationTest implements Harness {
     }
 
     @Override
-    public void importOneAccount(String resourceOid, QName namingAttribute, String accountName, Task task,
-            OperationResult result) throws Exception {
-        // 4.0 has no import request builder (importAccountsRequest): find the account by its naming attribute (creates
+    public void importOneObject(String resourceOid, ShadowKindType kind, String intent, QName namingAttribute,
+            String name, Task task, OperationResult result) throws Exception {
+        // 4.0 has no import request builder (importAccountsRequest): find the object by its naming attribute (creates
         // its shadow), then import that shadow
         PrismObject<ResourceType> resource = modelService.getObject(ResourceType.class, resourceOid, null, task, result);
-        RefinedObjectClassDefinition account = RefinedResourceSchemaImpl.getRefinedSchema(resource)
-                .getDefaultRefinedDefinition(ShadowKindType.ACCOUNT);
-        RefinedAttributeDefinition<?> naming = account.findAttributeDefinition(namingAttribute);
+        RefinedResourceSchema refined = RefinedResourceSchemaImpl.getRefinedSchema(resource);
+        RefinedObjectClassDefinition definition = intent == null
+                ? refined.getDefaultRefinedDefinition(kind) : refined.getRefinedDefinition(kind, intent);
+        if (definition == null) {
+            throw new AssertionError("No object type of kind " + kind + (intent != null ? " and intent " + intent : "")
+                    + " in resource " + resourceOid);
+        }
+        RefinedAttributeDefinition<?> naming = namingAttribute != null
+                ? definition.findAttributeDefinition(namingAttribute)
+                : (definition.getNamingAttribute() != null ? (RefinedAttributeDefinition<?>) definition.getNamingAttribute()
+                        : definition.findAttributeDefinition(SchemaConstants.ICFS_NAME));
         if (naming == null) {
-            throw new AssertionError("No attribute " + namingAttribute + " in " + account);
+            throw new AssertionError("No attribute " + namingAttribute + " in " + definition);
         }
         ObjectQuery query = prismContext.queryFor(ShadowType.class)
-                .itemWithDef(naming, ShadowType.F_ATTRIBUTES, naming.getItemName()).eq(accountName)
-                .and().item(ShadowType.F_OBJECT_CLASS).eq(account.getObjectClassDefinition().getTypeName())
+                .itemWithDef(naming, ShadowType.F_ATTRIBUTES, naming.getItemName()).eq(name)
+                .and().item(ShadowType.F_OBJECT_CLASS).eq(definition.getObjectClassDefinition().getTypeName())
                 .and().item(ShadowType.F_RESOURCE_REF).ref(resourceOid)
                 .build();
         List<PrismObject<ShadowType>> shadows = modelService.searchObjects(ShadowType.class, query, null, task, result);
         if (shadows.size() != 1) {
-            throw new AssertionError("Expected one account " + accountName + " on resource " + resourceOid + ": " + shadows);
+            throw new AssertionError("Expected one " + kind.value() + " " + name + " on resource " + resourceOid + ": " + shadows);
         }
         modelService.importFromResource(shadows.get(0).getOid(), task, result);
     }

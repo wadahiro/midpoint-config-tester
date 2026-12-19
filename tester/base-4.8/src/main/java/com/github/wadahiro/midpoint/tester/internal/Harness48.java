@@ -13,6 +13,11 @@ import com.evolveum.midpoint.model.test.AbstractModelIntegrationTest;
 import com.evolveum.midpoint.prism.PrismObject;
 import com.evolveum.midpoint.prism.query.ObjectQuery;
 import com.evolveum.midpoint.repo.sqale.SqaleRepoContext;
+import com.evolveum.midpoint.schema.constants.SchemaConstants;
+import com.evolveum.midpoint.schema.processor.ResourceObjectDefinition;
+import com.evolveum.midpoint.schema.processor.ResourceSchemaFactory;
+import com.evolveum.midpoint.xml.ns._public.common.common_3.ResourceType;
+import com.evolveum.midpoint.xml.ns._public.common.common_3.ShadowKindType;
 import com.evolveum.midpoint.schema.result.OperationResult;
 import com.evolveum.midpoint.task.api.Task;
 import com.evolveum.midpoint.test.MidpointTestContextWithTask;
@@ -125,12 +130,33 @@ public class Harness48 extends AbstractModelIntegrationTest implements Harness {
     }
 
     @Override
-    public void importOneAccount(String resourceOid, QName namingAttribute, String accountName, Task task,
-            OperationResult result) throws Exception {
+    public void importOneObject(String resourceOid, ShadowKindType kind, String intent, QName namingAttribute,
+            String name, Task task, OperationResult result) throws Exception {
+        if (kind == ShadowKindType.ACCOUNT && intent == null) {
+            importAccountsRequest()
+                    .withResourceOid(resourceOid)
+                    .withNamingAttribute(namingAttribute)
+                    .withNameValue(name)
+                    .withTask(task)
+                    .executeOnForeground(result);
+            return;
+        }
+        // another kind or intent: the type, and the naming attribute that type's definition names
+        ResourceType resource = modelService.getObject(ResourceType.class, resourceOid, null, task, result).asObjectable();
+        var schema = ResourceSchemaFactory.getCompleteSchemaRequired(resource);
+        ResourceObjectDefinition definition = schema.findObjectDefinition(kind, intent);
+        if (definition == null || definition.getTypeIdentification() == null) {
+            throw new AssertionError("No object type of kind " + kind + (intent != null ? " and intent " + intent : "")
+                    + " in resource " + resourceOid);
+        }
+        QName naming = namingAttribute != null ? namingAttribute
+                : definition.getNamingAttributeName() != null ? definition.getNamingAttributeName()
+                : SchemaConstants.ICFS_NAME;
         importAccountsRequest()
                 .withResourceOid(resourceOid)
-                .withNamingAttribute(namingAttribute)
-                .withNameValue(accountName)
+                .withTypeIdentification(definition.getTypeIdentification())
+                .withNamingAttribute(naming)
+                .withNameValue(name)
                 .withTask(task)
                 .executeOnForeground(result);
     }

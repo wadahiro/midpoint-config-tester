@@ -494,9 +494,38 @@ final class MidPointImpl implements MidPoint {
         ManagedTarget target = runtime.findTarget(resourceOid);
         QName namingAttribute = target != null ? target.accountNamingAttribute() : ICFS_NAME;
         return run("import account " + accountName, (task, result) -> {
-            harness.importOneAccount(resourceOid, namingAttribute, accountName, task, result);
+            harness.importOneObject(resourceOid, com.evolveum.midpoint.xml.ns._public.common.common_3.ShadowKindType.ACCOUNT,
+                    null, namingAttribute, accountName, task, result);
             return Outcome.NONE;
         });
+    }
+
+    @Override
+    public Run importFromResource(String resource, String kind, String intent, String name) {
+        com.evolveum.midpoint.xml.ns._public.common.common_3.ShadowKindType shadowKind = shadowKind(kind);
+        if (shadowKind == com.evolveum.midpoint.xml.ns._public.common.common_3.ShadowKindType.ACCOUNT
+                && (intent == null || "default".equals(intent))) {
+            return importAccount(resource, name);
+        }
+        String resourceOid = resourceOid(resource);
+        // an account of another intent is named as the tester's target names its accounts; the other kinds, by the
+        // naming attribute of their object type in the resource
+        ManagedTarget target = runtime.findTarget(resourceOid);
+        QName namingAttribute = shadowKind == com.evolveum.midpoint.xml.ns._public.common.common_3.ShadowKindType.ACCOUNT
+                ? (target != null ? target.accountNamingAttribute() : ICFS_NAME) : null;
+        return run("import " + kind + " " + name, (task, result) -> {
+            harness.importOneObject(resourceOid, shadowKind, intent, namingAttribute, name, task, result);
+            return Outcome.NONE;
+        });
+    }
+
+    private static com.evolveum.midpoint.xml.ns._public.common.common_3.ShadowKindType shadowKind(String kind) {
+        try {
+            return com.evolveum.midpoint.xml.ns._public.common.common_3.ShadowKindType.fromValue(kind.toLowerCase());
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("Unknown kind \"" + kind
+                    + "\": account, entitlement, generic or associated", e);
+        }
     }
 
     @Override

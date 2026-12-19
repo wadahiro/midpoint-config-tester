@@ -31,7 +31,7 @@ on and why (midPoint's result only counts the failures; the task's statistics ke
 | `merge(type, left, right, mergeConfiguration)` | `ModelService.mergeObjects` (the GUI's merge) with the system configuration's `mergeConfiguration` of that name: the right object is merged into the left one and deleted |
 | `execute(delta[s][, options])` | `ModelService.executeChanges` (e.g. `ModelExecuteOptions.create().reconcile()`, raw) |
 | `tryExecute(...)`, `attempt(() -> anyDriver)` | the same without throwing: `run.isSuccess()`, `run.status()`, `run.failure()` |
-| `importAccount(resource, accountName)` | imports one account as the GUI's import action: inbounds, correlation, synchronization reactions, then what the focus change evaluates |
+| `importAccount(resource, accountName)` | imports one account as the GUI's import action: inbounds, correlation, synchronization reactions, then what the focus change evaluates; the resource's default account type; `importFromResource(resource, kind, intent, name)` does the same for one object of another kind (`entitlement`, `generic`) or intent, found by the naming attribute its type's definition names |
 | `preview(delta[s])` | `ModelInteractionService.previewChanges`; the model context is in `run.modelContext()` |
 | `waitForTasks()`, `runTask(nameOrOid)` | wait for background work; run a task now (once) and wait for it |
 | `reconcile(resource[, kind, intent])`, `importAccounts(resource)` | a single-run reconciliation / import task of the resource's object type (default `account/default`) as the GUI starts one (an activity), run and waited for; a later call replaces and re-runs it |

@@ -111,6 +111,13 @@ public interface MidPoint {
     Run importAccount(String resource, String accountName);
 
     /**
+     * Like {@link #importAccount}, for one object of the resource's object type of this kind ({@code account},
+     * {@code entitlement}, {@code generic}) and intent (null: the default one of the kind), found by the value of
+     * its naming attribute as the resource's definition of that type names it.
+     */
+    Run importFromResource(String resource, String kind, String intent, String name);
+
+    /**
      * Computes the changes without executing them ({@code ModelInteractionService.previewChanges}); the model context
      * is in {@link Run#modelContext()}. On 4.8 nothing is written to the repository or the target systems and
      * sequences do not advance, but resource searches still create shadows.

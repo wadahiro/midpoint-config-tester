@@ -152,6 +152,48 @@ class EffectsScenarioTest {
     }
 
     @Test
+    void anImportOfOneAccountReadsThatAccountOnly(MidPointConfigTester t) {
+        t.source(Resources.HR).modify("1001", HrAttrs.DEPARTMENT, "IT");
+        t.source(Resources.HR).add(row -> row.set(HrAttrs.EMPNO, "1002").set(HrAttrs.FIRST_NAME, "Jane")
+                .set(HrAttrs.LAST_NAME, "Roe").set(HrAttrs.DEPARTMENT, "Sales")
+                .set(HrAttrs.START_DATE, LocalDate.of(2020, 4, 1).toString()));
+
+        Effects imported = t.importAccount(Resources.HR, "1001");
+
+        Claims claims = imported.claims();
+        claims.changes().of("e1001").single().only("costCenter", "assignment", "roleMembershipRef");
+        claims.changes().of(IT).added().single();
+        claims.connectorCalls().to("LDAP").modifies().of(JOHN).single().only("ou");
+        claims.connectorCalls().to("LDAP").modifies().of(SALES).single().only("member");
+        claims.connectorCalls().to("LDAP").modifies().of(IT).single().only("member");
+        claims.verifyAll();
+        t.user("e1002").doesNotExist();      // the other new account was not read: a reconcile would have joined it
+
+        t.reconcile(Resources.HR);
+        t.user("e1002").exists();
+    }
+
+    @Test
+    void anImportFromTheResourceOfOneObjectTakesTheKindAndIntentOfItsType(MidPointConfigTester t) {
+        // a group of the LDAP resource is an entitlement of the intent "group": found by the naming attribute of that type
+        // (midPoint itself refuses to import one of the stand-in LDAP's groups: 4.8 and later for the missing value of
+        // the simulated activation status, 4.0 for the missing object class; the failure is midPoint's, of the import
+        // of that entitlement)
+        assertThatThrownBy(() -> t.importFromResource(Resources.LDAP, "entitlement", "group", SALES))
+                .isInstanceOf(com.github.wadahiro.midpoint.tester.OperationFailed.class)
+                .hasMessageContaining("import entitlement " + SALES);
+
+        // and the kind alone is the default intent of that kind, an account the default account type
+        t.importFromResource(Resources.HR, "account", null, "1001");
+        t.importFromResource(Resources.HR, "account", "default", "1001");
+
+        assertThatThrownBy(() -> t.importFromResource(Resources.LDAP, "entitlement", "group", "cn=nobody,ou=groups,dc=example,dc=com"))
+                .isInstanceOf(AssertionError.class);
+        assertThatThrownBy(() -> t.importFromResource(Resources.LDAP, "nonsense", null, "x"))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("nonsense");
+    }
+
+    @Test
     void aBlockHasWhatEachOfItsVerbsDid(MidPointConfigTester t) {
         t.source(Resources.HR).modify("1001", HrAttrs.DEPARTMENT, "IT");
 

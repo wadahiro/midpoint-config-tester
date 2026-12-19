@@ -102,6 +102,11 @@ public final class MidPointConfigTester {
         return importAccounts(resource.on(line()));
     }
 
+    /** {@link #importAccount(String, String)} on the generated name of the resource. */
+    public Effects importAccount(ResourceRef resource, String account) {
+        return importAccount(resource.on(line()), account);
+    }
+
     /** {@link #user(String)} by the generated name of a user the configuration holds. */
     public User user(UserRef user) {
         return user(user.on(line()));
@@ -135,6 +140,35 @@ public final class MidPointConfigTester {
     /** Imports the resource's default accounts as the GUI's "Import" does (a single-run task, waited for). */
     public Effects importAccounts(String resource) {
         return effectsOf(() -> deployment.api().importAccounts(resource));
+    }
+
+    /**
+     * Imports one account of the resource, by its name (the value of the resource's naming attribute, the one
+     * {@code source(resource).add(name, ...)} takes), as the GUI's "Import" of a single account does: its inbound
+     * mappings, correlation, synchronization reactions and what the resulting focus change evaluates, run and
+     * waited for. No task is created and no other account is read: a test that changed one account of a source
+     * imports that one, where {@link #reconcile} reads every account of the resource, and also finds the accounts
+     * the source deleted (an account that is gone has to be reconciled: it cannot be imported). This is the
+     * resource's default account type (kind {@code account}, intent {@code default}); {@link #importFromResource} takes
+     * another intent, an entitlement or a generic object. Returns what midPoint did ({@link Effects}).
+     */
+    public Effects importAccount(String resource, String account) {
+        return effectsOf(() -> deployment.api().importAccount(resource, account));
+    }
+
+    /** {@link #importFromResource(String, String, String, String)} on the generated name of the resource. */
+    public Effects importFromResource(ResourceRef resource, String kind, String intent, String name) {
+        return importFromResource(resource.on(line()), kind, intent, name);
+    }
+
+    /**
+     * Like {@link #importAccount}, for one object of the resource's object type of this kind ({@code account},
+     * {@code entitlement}, {@code generic}) and intent (null: the kind's default one): found by the value of its naming
+     * attribute as the resource's definition of that type names it (the tester's own name for an account), as the
+     * GUI's "Import" of a single object does. No task is created and no other object is read.
+     */
+    public Effects importFromResource(String resource, String kind, String intent, String name) {
+        return effectsOf(() -> deployment.api().importFromResource(resource, kind, intent, name));
     }
 
     /**
