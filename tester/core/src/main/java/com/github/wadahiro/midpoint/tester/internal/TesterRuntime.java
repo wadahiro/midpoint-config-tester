@@ -676,10 +676,15 @@ public final class TesterRuntime {
     public void login(String username) {
         try {
             harness.loginAs(username);
+        long t = Timing.start();
         } catch (Exception e) {
             throw new IllegalStateException("Cannot log in as " + username, e);
         }
     }
+        } finally {
+            // every login of the tester (an actor's call logs in as the actor and back as the administrator, a reset
+            // as the administrator): the share of a test run the principals' builds take
+            Timing.end(ADMINISTRATOR.equals(username) ? "login.admin" : "login.user", t);
 
     <T extends ManagedTarget> T registerTarget(T target) {
         targets.put(target.resourceOid(), target);
