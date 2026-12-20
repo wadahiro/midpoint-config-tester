@@ -2067,6 +2067,11 @@ final class GuiFormsImpl implements GuiForms {
                 // Wicket's proxies of the injected beans: cglib does not run on JDK 15 and later
                 System.setProperty("wicket.ioc.useByteBuddy", "true");
             }
+            if (System.getProperty("wicket.configuration") == null) {
+                // not development mode: its debug bar serializes every page it renders (about 2% of a run); the GUI
+                // as deployed runs in deployment mode. -Dwicket.configuration=development brings it back
+                System.setProperty("wicket.configuration", "deployment");
+            }
             GenericXmlApplicationContext context = new GenericXmlApplicationContext();
             context.setParent(mp.bean(ApplicationContext.class));
             context.load("classpath:tester/ctx-gui.xml");

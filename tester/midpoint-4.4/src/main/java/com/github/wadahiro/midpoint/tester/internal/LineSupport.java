@@ -66,6 +66,7 @@ public final class LineSupport {
                 + "      <jdbcUrl>" + xml(jdbcUrl) + "</jdbcUrl>\n"
                 + "      <jdbcUsername>" + xml(user) + "</jdbcUsername>\n"
                 + "      <jdbcPassword></jdbcPassword>\n"
+                + "      <minPoolSize>2</minPoolSize>\n"
                 + "    </repository>\n"
                 + "    <audit><auditService>"
                 + "<auditServiceFactoryClass>com.evolveum.midpoint.repo.sqale.audit.SqaleAuditServiceFactory</auditServiceFactoryClass>"
