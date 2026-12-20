@@ -90,6 +90,10 @@ final class FileAgent {
             if (taskStop != null) {
                 System.err.println("Tester: " + taskStop);
             }
+            String parse = ParseMemo.install(instrumentation);
+            if (parse != null) {
+                System.err.println("Tester: " + parse);
+            }
             // loaded now, so that it is retransformed (as Socket, NetworkAgent): one loaded after the installation was
             // not transformed on JDK 21
             Class.forName("java.lang.ProcessBuilder", false, null);
