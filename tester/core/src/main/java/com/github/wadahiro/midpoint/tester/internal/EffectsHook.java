@@ -163,14 +163,27 @@ public class EffectsHook implements SmartInstantiationAwareBeanPostProcessor {
 
         @Override
         public Object invoke(Object proxy, Method method, Object[] args) throws Throwable {
+            if (!REPOSITORY_WRITES.contains(method.getName())) {
+                return handle(method, args);
+            }
+            // any write changes what the logins are built from (LoginCache): before it starts and after it ended, so a
+            // login built meanwhile is not kept
+            String type = writtenType(args);
+            LoginCache.written(type);
+            try {
+                return handle(method, args);
+            } finally {
+                LoginCache.written(type);
+            }
+        }
+
+        private Object handle(Method method, Object[] args) throws Throwable {
             String name = method.getName();
             boolean write = REPOSITORY_WRITES.contains(name);
             boolean read = REPOSITORY_READS.contains(name);
             if (write) {
                 injectFault(name, args);
                 String written = writtenType(args);
-                // the administrator's login at the reset follows the user and the security rows: reused only unchanged
-                LoginCache.written(written, writtenOid(args));
                 if ("TaskType".equals(written)) {
                     // Quartz's jobs follow the task rows: the next reset brings them in line again
                     TaskSchedules.tasksChanged();

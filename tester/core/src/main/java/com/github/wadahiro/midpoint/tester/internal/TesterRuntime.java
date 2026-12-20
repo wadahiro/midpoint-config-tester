@@ -84,6 +84,8 @@ public final class TesterRuntime {
         final boolean regularRunsHeld;
         /** Identifies the resource and connector rows of the snapshot ({@link ProvisioningCaches}). */
         Object provisioningRows;
+        /** The epoch of the repository when the snapshot was taken ({@link LoginCache}). */
+        long loginEpoch;
 
         State(String snapshot, Map<String, ManagedTarget> targets, Map<ManagedTarget, Object> contents,
                 Object configIndex, Object files, boolean regularRunsHeld) {
@@ -358,6 +360,7 @@ public final class TesterRuntime {
         // the live database: Quartz matches it, a reset back to it with no change of the tasks needs no synchronization
         TaskSchedules.nowInLineWith(state);
         state.provisioningRows = ProvisioningCaches.snapshotTaken();
+        state.loginEpoch = LoginCache.snapshotTaken();
         Timing.end("snapshot.files", p);
         Timing.end("snapshot.total", t);
         return state;
@@ -396,6 +399,7 @@ public final class TesterRuntime {
             ProvisioningCaches.resetStarts(state.provisioningRows);
             t = Timing.start();
             pg.reset(state.snapshot);
+            LoginCache.databaseRestored();
             Timing.end("reset.pg", t);
             t = Timing.start();
             harness.resetInternals();
@@ -432,13 +436,9 @@ public final class TesterRuntime {
             Timing.end("reset.release", t);
         }
         t = Timing.start();
-        // the same login as at the last reset to this state when nothing it was built from changed (LoginCache)
-        if (LoginCache.reuse(state, ADMINISTRATOR, harness.bean(com.evolveum.midpoint.repo.api.RepositoryService.class))) {
-            Timing.count("reset.loginReused");
-        } else {
-            login(ADMINISTRATOR);
-            LoginCache.remember(state, ADMINISTRATOR);
-        }
+        // the repository is the snapshot's again, so are the logins built on it (LoginCache)
+        LoginCache.restoredTo(state.loginEpoch);
+        login(ADMINISTRATOR);
         Timing.end("reset.login", t);
         Timing.end("reset.total", total);
     }
@@ -678,7 +678,12 @@ public final class TesterRuntime {
     public void login(String username) {
         long t = Timing.start();
         try {
-            harness.loginAs(username);
+            boolean cached = LoginCache.login(username,
+                    LoginCache.clockToken(harness.bean(com.evolveum.midpoint.common.Clock.class)),
+                    () -> harness.loginAs(username));
+            if (cached) {
+                Timing.count("login.cached");
+            }
         } catch (Exception e) {
             throw new IllegalStateException("Cannot log in as " + username, e);
         } finally {
