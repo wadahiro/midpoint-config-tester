@@ -227,6 +227,10 @@ moved by one day, an outbound removed, a condition turned to `false`, a text of 
 - An unexpected value: the assertion's message lists the mappings behind it (`why()`).
 - An external call (Apache HttpClient, AWS SDK) cannot be stood in for: let the test tolerate exactly that error and
   assert midPoint's side.
+- A test that sees state of an earlier test, or an actor with authorizations it no longer has: the tester reuses
+  midPoint's caches and the actors' logins between tests. Run the test with `-Dtester.loginCache=verify` (it fails and
+  names the user when a cached login differs from a built one), on midPoint 4.0 also `-Dtester.parseMemo=verify`; `off`
+  turns each reuse off. A slow suite: `-Dtester.timing=true` writes `target/tester/timing.md`.
 
 ## 8. What the tool lacks
 

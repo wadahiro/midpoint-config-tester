@@ -90,6 +90,9 @@
 | `tester.taskTimeout` | `60` | seconds a driver call waits for background tasks |
 | `tester.timing` | `false` | `true` writes the time of the tester's phases to `<workDir>/tester/timing.md` and `timing.json`, compared with the previous run (see [Cache of the loaded configuration and parallel test JVMs](writing-tests-junit.md#cache-of-the-loaded-configuration-and-parallel-test-jvms)) |
 | `tester.timing.baseline` | none | a `timing.json` to compare with instead of the previous run's (a report kept from a reference run) |
+| `tester.loginCache` | `on` | `off`: every login of an actor is built afresh; `verify`: builds every login and fails when it differs from the one the cache would have used (see [What the tester reuses](writing-tests-junit.md#what-the-tester-reuses-between-tests)) |
+| `tester.parseMemo` | `on` | midPoint 4.0 only: `off` parses every stored object again; `verify` compares each shared parse with a fresh one and fails on a difference |
+| `wicket.configuration` | `deployment` | the GUI driver runs Wicket in deployment mode unless this is set; `development` brings back Wicket's development mode (its extra checks and slower resource handling) |
 | `tester.log` | `target/tester.log` | the log file, when the project has no logback configuration of its own |
 | `pgmem.binary` (or `PGMEM_BINARY`) | from `pgmem-native` | the pgmem binary |
 | `pgmem.log` (or `PGMEM_LOG`) | `false` | print pgmem's server log to stderr (the reason a process of the in-memory PostgreSQL fails to start, such as `pgmem: restart: postmaster exited with status 32512`) |

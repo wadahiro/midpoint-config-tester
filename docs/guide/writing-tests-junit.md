@@ -337,6 +337,29 @@ waits, each test's own time after its reset (`test.body`) and the whole JVM (`jv
 previous run's (its `timing.json`, kept as `timing-previous.json`), or beside a reference run's with
 `-Dtester.timing.baseline=<timing.json>`, so a change to the tester or to the deployment shows where the time went.
 
+### What the tester reuses between tests
+
+Every test starts from a snapshot of the database, and the tester keeps what midPoint built from that state so that the
+reset does not make midPoint build it again. None of it changes what a test sees; each part has a switch for finding out
+whether it is the cause of a failure.
+
+- **Resource and connector caches.** midPoint's caches of resources (their schema and capabilities) and of connector
+  instances stay across a reset to a snapshot whose resource and connector rows are the same as the live ones. A test that
+  changed a resource gets it afresh. `timing.md` shows `reset.internals.provisioningCachesKept`.
+- **Logins.** Acting as a user builds the user's principal (authorizations, security policy, in the newer lines the GUI
+  profile). The tester keeps it and puts it back while nothing was written to the repository since it was built and the
+  clock is the same: any write of an object, except a task or a node, ends the validity of every login, and a reset to a
+  snapshot brings back the logins built in that state. Nothing lists what a principal depends on. `timing.md` shows
+  `login.cached` against `login.admin` and `login.user`. `-Dtester.loginCache=off` builds every login;
+  `-Dtester.loginCache=verify` builds every login and fails, naming the user, when it differs from the cached one (use it
+  when a test seems to act with authorizations of an older state).
+- **Parses of stored objects (midPoint 4.0).** The old SQL repository parses an object's XML each time it reads it; the
+  tester parses the same text once and hands out copies. `timing.md` shows `parseMemo.hit` and `parseMemo.miss`.
+  `-Dtester.parseMemo=off` parses every time; `verify` compares each copy with a fresh parse and fails on a difference.
+  The newer lines read their objects another way and are not changed.
+- **The GUI driver's Wicket mode.** The GUI runs in Wicket's deployment mode (no development checks). A test of an error
+  page sees the same page; `-Dwicket.configuration=development` brings the development mode back.
+
 A failed assertion says what was expected, what is there and the mappings that set the value in the test;
 `t.user("e1001").why("fullName").print()` and `t.target("LDAP").account(dn).why("cn")` show them on demand (mapping,
 owner, sources old -> new, condition, output, task and channel).

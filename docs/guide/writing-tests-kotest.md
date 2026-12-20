@@ -149,3 +149,13 @@ pages by itself), and a widget's rows are maps by column header:
     home.widget("myAccesses").rows().map { it["Name"] } shouldContain "IT department"
 }
 ```
+
+## Speed, and what the tester reuses
+
+A Kotest spec runs on the same runtime as a JUnit test: the same snapshot reset before each test, the same caches kept
+across the resets (midPoint's resource and connector caches, the logins, on midPoint 4.0 the parse of stored objects).
+Nothing changes in how a spec is written. When a spec seems to see the state of an earlier test, or an actor seems to act
+with authorizations it no longer has, run it with `-Dtester.loginCache=verify` (or `off`) and, on midPoint 4.0,
+`-Dtester.parseMemo=verify`; `-Dtester.timing=true` shows where the time goes. See
+[What the tester reuses between tests](writing-tests-junit.md#what-the-tester-reuses-between-tests) and the
+[properties](reference.md#properties-and-output-files).
