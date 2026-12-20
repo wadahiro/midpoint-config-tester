@@ -2,7 +2,9 @@ package com.github.wadahiro.midpoint.tester.internal;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 import com.evolveum.midpoint.model.api.AccessCertificationService;
@@ -131,13 +133,16 @@ final class CertificationImpl implements Certification {
                     AccessCertificationCampaignType.class, campaignOid, GetOperationOptions.createRetrieveCollection(),
                     task, result).asObjectable();
             List<Case> cases = new ArrayList<>();
+            // a campaign names the same few users and roles in every case and work item: each is read once per call
+            // (not kept beyond it: a later call reads the names as they are then)
+            Map<String, String> names = new HashMap<>();
             for (AccessCertificationCaseType aCase : bean.getCase()) {
-                String object = name(aCase.getObjectRef());
-                String target = name(aCase.getTargetRef());
+                String object = name(aCase.getObjectRef(), names);
+                String target = name(aCase.getTargetRef(), names);
                 List<WorkItem> items = aCase.getWorkItem().stream()
                         .sorted(Comparator.comparing(AccessCertificationWorkItemType::getId))
                         .map(w -> new WorkItem(campaignOid, aCase.getId(), object, target, w,
-                                names(w.getAssigneeRef())))
+                                names(w.getAssigneeRef(), names)))
                         .collect(Collectors.toList());
                 cases.add(new Case(aCase, object, target, items));
             }
@@ -176,11 +181,11 @@ final class CertificationImpl implements Certification {
         return stage != null ? stage : 0;
     }
 
-    private String name(ObjectReferenceType ref) {
-        return ref != null ? mp.nameOf(ObjectType.class, ref.getOid()) : null;
+    private String name(ObjectReferenceType ref, Map<String, String> known) {
+        return ref != null ? known.computeIfAbsent(ref.getOid(), oid -> mp.nameOf(ObjectType.class, oid)) : null;
     }
 
-    private List<String> names(List<ObjectReferenceType> refs) {
-        return refs.stream().map(this::name).collect(Collectors.toList());
+    private List<String> names(List<ObjectReferenceType> refs, Map<String, String> known) {
+        return refs.stream().map(r -> name(r, known)).collect(Collectors.toList());
     }
 }
