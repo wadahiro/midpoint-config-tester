@@ -82,6 +82,8 @@ public final class TesterRuntime {
          * otherwise a reset releases them.
          */
         final boolean regularRunsHeld;
+        /** Identifies the resource and connector rows of the snapshot ({@link ProvisioningCaches}). */
+        Object provisioningRows;
 
         State(String snapshot, Map<String, ManagedTarget> targets, Map<ManagedTarget, Object> contents,
                 Object configIndex, Object files, boolean regularRunsHeld) {
@@ -355,7 +357,7 @@ public final class TesterRuntime {
                 FileArea.get().capture(), regularRunsHeld);
         // the live database: Quartz matches it, a reset back to it with no change of the tasks needs no synchronization
         TaskSchedules.nowInLineWith(state);
-        ProvisioningCaches.nowInLineWith(state);
+        state.provisioningRows = ProvisioningCaches.snapshotTaken();
         Timing.end("snapshot.files", p);
         Timing.end("snapshot.total", t);
         return state;
@@ -391,7 +393,7 @@ public final class TesterRuntime {
             // Quartz still matches the state when no task row and no job or trigger changed since it did: the
             // synchronization of the tasks and the re-arming of their triggers would change nothing (TaskSchedules)
             boolean inLine = TaskSchedules.resetStarts(state);
-            ProvisioningCaches.resetStarts(state);
+            ProvisioningCaches.resetStarts(state.provisioningRows);
             t = Timing.start();
             pg.reset(state.snapshot);
             Timing.end("reset.pg", t);
@@ -423,7 +425,7 @@ public final class TesterRuntime {
             Timing.end("reset.filesAndTargets", t);
             // before the release: a task that starts after it is a change again
             TaskSchedules.nowInLineWith(state);
-            ProvisioningCaches.nowInLineWith(state);
+            ProvisioningCaches.nowInLineWith(state.provisioningRows);
         } finally {
             t = Timing.start();
             TaskSchedules.release(scheduler);
@@ -674,17 +676,17 @@ public final class TesterRuntime {
     }
 
     public void login(String username) {
+        long t = Timing.start();
         try {
             harness.loginAs(username);
-        long t = Timing.start();
         } catch (Exception e) {
             throw new IllegalStateException("Cannot log in as " + username, e);
-        }
-    }
         } finally {
             // every login of the tester (an actor's call logs in as the actor and back as the administrator, a reset
             // as the administrator): the share of a test run the principals' builds take
             Timing.end(ADMINISTRATOR.equals(username) ? "login.admin" : "login.user", t);
+        }
+    }
 
     <T extends ManagedTarget> T registerTarget(T target) {
         targets.put(target.resourceOid(), target);
