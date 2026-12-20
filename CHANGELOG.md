@@ -1,3 +1,19 @@
+# [0.29.0](https://github.com/wadahiro/midpoint-config-tester/compare/v0.28.1...v0.29.0) (2026-12-20)
+
+
+### Features
+
+* **api:** import one object of a resource without a reconciliation task ([0447456](https://github.com/wadahiro/midpoint-config-tester/commit/044745635bde38abd251f984a3c8873c4f6fa4cb))
+
+
+### Performance Improvements
+
+* **certification:** read the name of a user or role once per campaign() call ([486675c](https://github.com/wadahiro/midpoint-config-tester/commit/486675cb80da5f50dc093d6c8a48bf9c8c763ef9))
+* **login:** reuse a login while the repository has not been written since it was built ([d80f13f](https://github.com/wadahiro/midpoint-config-tester/commit/d80f13f8eab0255d7bfefdc3fa9f0d99d184dcb6))
+* **repository:** parse the same stored object text of midPoint 4.0 once ([10666e0](https://github.com/wadahiro/midpoint-config-tester/commit/10666e08575f278c343038431f5891c09d1dc59a))
+* **reset:** keep midPoint's resource and connector caches at a reset to any snapshot with the same rows ([616eafc](https://github.com/wadahiro/midpoint-config-tester/commit/616eafc315e64682d360beeaf3678345c6237e14))
+* **tester:** run the GUI in Wicket's deployment mode and start the repository's pool with 2 connections ([c3b6061](https://github.com/wadahiro/midpoint-config-tester/commit/c3b6061ed347fb10026a2687a5ba6269e97f5f85))
+
 ## [0.28.1](https://github.com/wadahiro/midpoint-config-tester/compare/v0.28.0...v0.28.1) (2026-12-18)
 
 
