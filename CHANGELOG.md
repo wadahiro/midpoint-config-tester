@@ -1,3 +1,10 @@
+## [0.29.2](https://github.com/wadahiro/midpoint-config-tester/compare/v0.29.1...v0.29.2) (2026-12-21)
+
+
+### Bug Fixes
+
+* **core:** drop the cached logins that nothing can put back ([35db5c6](https://github.com/wadahiro/midpoint-config-tester/commit/35db5c69a3d418ade3426b693709f6a9e44a5f1b))
+
 ## [0.29.1](https://github.com/wadahiro/midpoint-config-tester/compare/v0.29.0...v0.29.1) (2026-12-21)
 
 
