@@ -189,9 +189,32 @@ abstract class MidPointConfigSpec(body: MidPointConfigSpec.() -> Unit = {}) : Fr
         // a leaf is skipped, not failed: a report must tell a test that did not run from one that ran and failed
         val reason = "Not run: ${frame.blocker ?: "the precondition"} of '${parent.name.name}' failed: ${cause.message}"
         if (testCase.type == TestType.Container) {
-            return runContainer(testCase, execute, cause, frame.blocker)
+            return runContainerOnPrefix(testCase, execute, frame, cause)
         }
         return TestResult.Ignored(reason)
+    }
+
+    /**
+     * Runs the body of a container that does not run its tests, only to know them, and puts midPoint back to the
+     * parent's prefix afterwards, as after a test that runs: the next sibling's body must start from the same state,
+     * not from the work of this one (two siblings that make the same user would fail with "already exists", and their
+     * tests would be missing from the report). A container that has not taken its checkpoint yet (its precondition
+     * failed or was missing before any test ran) takes it now, before the body: nothing has run since its own body.
+     */
+    private suspend fun runContainerOnPrefix(testCase: TestCase, execute: suspend (TestCase) -> TestResult,
+            frame: Frame, cause: Throwable): TestResult {
+        if (frame.steps) {
+            return runContainer(testCase, execute, cause, frame.blocker)
+        }
+        val tester = t
+        val checkpoint = frame.checkpoint ?: MidPointConfigTestLifecycle.checkpoint(tester).also { frame.checkpoint = it }
+        try {
+            return runContainer(testCase, execute, cause, frame.blocker)
+        } finally {
+            MidPointConfigTestLifecycle.restore(tester, checkpoint)
+            MidPointConfigTestLifecycle.bind(tester)
+            frame.activityAfterRestore = MidPointConfigTestLifecycle.activity(tester)
+        }
     }
 
     /** The test, run with a body that throws the error instead of its own (Kotest reports it as any other test). */

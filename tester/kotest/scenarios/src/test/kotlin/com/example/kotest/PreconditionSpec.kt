@@ -38,6 +38,18 @@ class PreconditionSpec : FunSpec({
         Ran.tests shouldBe emptyList()
     }
 
+    test("a precondition that fails: sibling containers that make the same thing are skipped, not failed") {
+        val results = launch(FailingPreconditionWithSiblings::class)
+        results.of("precondition: the user is there").shouldBeInstanceOf<TestResult.Failure>()
+        listOf("first inner test", "second inner test", "first deep test", "second deep test").forEach {
+            results.ignored(it) shouldContain "Not run: precondition 'precondition: the user is there' of"
+        }
+        // the bodies of the containers run to tell their tests; one that did not start from the container's own
+        // state (the work of the sibling before it still there) would fail with an error of its own
+        results.tests.values.filterIsInstance<TestResult.Error>() shouldBe emptyList()
+        Ran.tests shouldBe emptyList()
+    }
+
     test("a precondition holds: the tests run, from the body's state") {
         val results = launch(HoldingPrecondition::class)
         results.of("precondition: the user is there").isSuccess shouldBe true
@@ -145,6 +157,32 @@ class FailingPrecondition : MidPointConfigSpec({
         "a test" { Ran.tests += "a test" }
         "a nested container" - {
             "a nested test" { Ran.tests += "a nested test" }
+        }
+    }
+})
+
+@EnabledIf(Launched::class)
+@MidPointConfigTest(ACCESS)
+class FailingPreconditionWithSiblings : MidPointConfigSpec({
+    "a user is added" - {
+        t.addUser("shared")
+        precondition("the user is there") { t.userNames() shouldContain "someone else" }
+        // each body adds the same user: it must not see the work of the body of the sibling before it
+        "a first inner container" - {
+            t.addUser("inner")
+            "first inner test" { Ran.tests += "first inner test" }
+        }
+        "a second inner container" - {
+            t.addUser("inner")
+            "second inner test" { Ran.tests += "second inner test" }
+            "a first deep container" - {
+                t.addUser("deep")
+                "first deep test" { Ran.tests += "first deep test" }
+            }
+            "a second deep container" - {
+                t.addUser("deep")
+                "second deep test" { Ran.tests += "second deep test" }
+            }
         }
     }
 })
