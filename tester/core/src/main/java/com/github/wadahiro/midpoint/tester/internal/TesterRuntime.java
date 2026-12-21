@@ -644,6 +644,7 @@ public final class TesterRuntime {
 
     public void release(State state) {
         if (state != null && state != baseline) {
+            LoginCache.snapshotReleased(state.loginEpoch);
             pg.release(state.snapshot);
         }
     }

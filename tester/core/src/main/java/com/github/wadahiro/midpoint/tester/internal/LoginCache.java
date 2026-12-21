@@ -40,10 +40,13 @@ final class LoginCache {
     private static volatile long epoch = SEQUENCE.incrementAndGet();
     /** The epoch just after the database was restored, to tell whether anything was written since. */
     private static volatile long restoredAt = -1;
-    /** The logins by user and epoch: of the epochs of the snapshots, and of the latest one for each user. */
+    /** The logins by user and epoch: of the epochs of the snapshots (until released), and of the epoch now. */
     private static final Map<String, Entry> ENTRIES = new ConcurrentHashMap<>();
-    /** The epochs of the snapshots: a reset can bring any of them back. */
-    private static final Set<Long> SNAPSHOT_EPOCHS = ConcurrentHashMap.newKeySet();
+    /**
+     * The epochs of the snapshots, and how many snapshots hold each (two taken with nothing written between share one):
+     * a reset can bring any of them back, until the last of them is released.
+     */
+    private static final Map<Long, Integer> SNAPSHOT_EPOCHS = new ConcurrentHashMap<>();
 
     private static final class Entry {
         final String user;
@@ -93,12 +96,29 @@ final class LoginCache {
     /** The epoch now: the state of the repository a snapshot is taken of (its logins are kept for a reset to it). */
     static long snapshotTaken() {
         long now = epoch;
-        SNAPSHOT_EPOCHS.add(now);
+        SNAPSHOT_EPOCHS.merge(now, 1, Integer::sum);
         return now;
     }
 
     static long epoch() {
         return epoch;
+    }
+
+    /** How many logins are kept (to see that the ones of released snapshots go). */
+    static int entries() {
+        return ENTRIES.size();
+    }
+
+    /**
+     * A snapshot taken in {@code snapshotEpoch} was released: no reset will come back to it. When it was the last one of
+     * that epoch, the logins built in the epoch go, as nothing can bring the epoch back; the ones of the epoch that is
+     * there now stay, they are of the state that is there (the next login of the user in another epoch replaces them).
+     */
+    static void snapshotReleased(long snapshotEpoch) {
+        SNAPSHOT_EPOCHS.computeIfPresent(snapshotEpoch, (key, holders) -> holders > 1 ? holders - 1 : null);
+        if (!SNAPSHOT_EPOCHS.containsKey(snapshotEpoch) && snapshotEpoch != epoch) {
+            ENTRIES.values().removeIf(e -> e.epoch == snapshotEpoch);
+        }
     }
 
     /** The database was restored (from a snapshot or a dump): the repository is another one until told otherwise. */
@@ -155,8 +175,9 @@ final class LoginCache {
         }
         // built while a write happened (or started): not kept
         if (built != null && epoch == start) {
-            // the older ones of this user go, but those of a snapshot's epoch
-            ENTRIES.values().removeIf(e -> e.user.equals(user) && !SNAPSHOT_EPOCHS.contains(e.epoch));
+            // only a login of the epoch now, or of a snapshot's epoch (a reset brings it back), can be put back again: the
+            // others, of any user (a user is made by a test, and logs in only in it), go
+            ENTRIES.values().removeIf(e -> e.epoch != start && !SNAPSHOT_EPOCHS.containsKey(e.epoch));
             ENTRIES.put(user + '|' + start, new Entry(user, built, start, clock));
         }
         return false;

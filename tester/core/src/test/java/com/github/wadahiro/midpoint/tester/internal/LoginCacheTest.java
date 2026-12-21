@@ -141,6 +141,90 @@ class LoginCacheTest {
     }
 
     @Test
+    void theLoginsOfAReleasedSnapshotGo() throws Exception {
+        login("a", "c");
+        long snapshot = LoginCache.snapshotTaken();
+        LoginCache.written("UserType");
+        login("a", "c");
+        assertThat(LoginCache.entries()).isEqualTo(2);
+        LoginCache.snapshotReleased(snapshot);
+        // the login of the snapshot's epoch is no use any more: no reset comes back to it; the one of now stays
+        assertThat(LoginCache.entries()).isEqualTo(1);
+        assertThat(login("a", "c")).isTrue();
+    }
+
+    @Test
+    void manySnapshotsAndTheirLoginsDoNotPileUp() throws Exception {
+        for (int i = 0; i < 50; i++) {
+            LoginCache.written("UserType");
+            login("a", "c");
+            long snapshot = LoginCache.snapshotTaken();
+            LoginCache.written("UserType");
+            login("a", "c");
+            LoginCache.snapshotReleased(snapshot);
+        }
+        assertThat(LoginCache.entries()).isEqualTo(1);
+    }
+
+    @Test
+    void theLoginsOfEpochsNothingCanBringBackDoNotPileUp() throws Exception {
+        // every test makes users of its own, and each logs in once, in the epoch of its test
+        for (int i = 0; i < 50; i++) {
+            LoginCache.written("UserType");
+            login("user" + i, "c");
+        }
+        // a login of an epoch that is not the one now, and no snapshot's, is of no use to anything
+        assertThat(LoginCache.entries()).isEqualTo(1);
+    }
+
+    @Test
+    void theLoginsOfASnapshotsEpochStayForEveryUserUntilItIsReleased() throws Exception {
+        login("a", "c");
+        login("b", "c");
+        long snapshot = LoginCache.snapshotTaken();
+        for (int i = 0; i < 5; i++) {
+            LoginCache.written("UserType");
+            login("user" + i, "c");
+        }
+        // a and b of the snapshot's epoch, and the last one of now
+        assertThat(LoginCache.entries()).isEqualTo(3);
+        LoginCache.databaseRestored();
+        LoginCache.restoredTo(snapshot);
+        assertThat(login("a", "c")).isTrue();
+        assertThat(login("b", "c")).isTrue();
+        LoginCache.snapshotReleased(snapshot);
+    }
+
+    @Test
+    void twoSnapshotsOfOneEpochKeepItsLoginsUntilTheLastIsReleased() throws Exception {
+        login("a", "c");
+        long one = LoginCache.snapshotTaken();
+        long two = LoginCache.snapshotTaken();
+        assertThat(two).isEqualTo(one);
+        LoginCache.written("UserType");
+        login("a", "c");
+        LoginCache.snapshotReleased(one);
+        assertThat(LoginCache.entries()).isEqualTo(2);
+        // the other can still be reset to
+        LoginCache.databaseRestored();
+        LoginCache.restoredTo(two);
+        assertThat(login("a", "c")).isTrue();
+        LoginCache.written("UserType");
+        LoginCache.snapshotReleased(two);
+        assertThat(LoginCache.entries()).isEqualTo(1);
+    }
+
+    @Test
+    void releasingTheSnapshotOfTheEpochNowKeepsItsLogin() throws Exception {
+        login("a", "c");
+        long snapshot = LoginCache.snapshotTaken();
+        LoginCache.snapshotReleased(snapshot);
+        // nothing written since: the login is of the state that is there now
+        assertThat(login("a", "c")).isTrue();
+        assertThat(LoginCache.entries()).isEqualTo(1);
+    }
+
+    @Test
     void theFingerprintIgnoresIdentityHashes() {
         UsernamePasswordAuthenticationToken one = new UsernamePasswordAuthenticationToken("p@1a2b3c4d", null);
         UsernamePasswordAuthenticationToken two = new UsernamePasswordAuthenticationToken("p@99887766", null);
