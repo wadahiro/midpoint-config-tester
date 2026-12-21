@@ -1,3 +1,10 @@
+## [0.29.1](https://github.com/wadahiro/midpoint-config-tester/compare/v0.29.0...v0.29.1) (2026-12-21)
+
+
+### Bug Fixes
+
+* **kotest:** put midPoint back after the body of a container that does not run its tests ([4c369f2](https://github.com/wadahiro/midpoint-config-tester/commit/4c369f28b0deccdeb8127de5f96b4a0ec54699aa))
+
 # [0.29.0](https://github.com/wadahiro/midpoint-config-tester/compare/v0.28.1...v0.29.0) (2026-12-20)
 
 
