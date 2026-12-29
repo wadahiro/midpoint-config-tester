@@ -1,0 +1,955 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The <schema> the LDAP connector gives for an OpenLDAP-like server, three of its classes. -->
+<schema xmlns="http://midpoint.evolveum.com/xml/ns/public/common/common-3">
+    <definition>
+        <xsd:schema xmlns:a="http://prism.evolveum.com/xml/ns/public/annotation-3" xmlns:ra="http://midpoint.evolveum.com/xml/ns/public/resource/annotation-3" xmlns:tns="http://midpoint.evolveum.com/xml/ns/public/resource/instance-3" xmlns:xsd="http://www.w3.org/2001/XMLSchema" elementFormDefault="qualified" targetNamespace="http://midpoint.evolveum.com/xml/ns/public/resource/instance-3">
+                <xsd:import namespace="http://prism.evolveum.com/xml/ns/public/annotation-3"/>
+                <xsd:import namespace="http://midpoint.evolveum.com/xml/ns/public/resource/annotation-3"/>
+                <xsd:complexType name="organizationalUnit">
+                    <xsd:annotation>
+                        <xsd:appinfo>
+                            <a:container/>
+                            <ra:resourceObject/>
+                            <ra:identifier>ri:entryUUID</ra:identifier>
+                            <ra:secondaryIdentifier>ri:dn</ra:secondaryIdentifier>
+                            <ra:displayNameAttribute>ri:dn</ra:displayNameAttribute>
+                            <ra:namingAttribute>ri:dn</ra:namingAttribute>
+                            <ra:nativeObjectClass>organizationalUnit</ra:nativeObjectClass>
+                        </xsd:appinfo>
+                    </xsd:annotation>
+                    <xsd:sequence>
+                        <xsd:element maxOccurs="unbounded" minOccurs="0" name="facsimileTelephoneNumber" type="xsd:string">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>facsimileTelephoneNumber</a:displayName>
+                                    <a:displayOrder>120</a:displayOrder>
+                                    <ra:nativeAttributeName>facsimileTelephoneNumber</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>facsimileTelephoneNumber</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:element maxOccurs="unbounded" minOccurs="0" name="internationalISDNNumber" type="xsd:string">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>internationalISDNNumber</a:displayName>
+                                    <a:displayOrder>130</a:displayOrder>
+                                    <ra:nativeAttributeName>internationalISDNNumber</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>internationalISDNNumber</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:element maxOccurs="unbounded" minOccurs="0" name="postOfficeBox" type="xsd:string">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>postOfficeBox</a:displayName>
+                                    <a:displayOrder>140</a:displayOrder>
+                                    <a:matchingRule xmlns:qn135="http://prism.evolveum.com/xml/ns/public/matching-rule-3">qn135:stringIgnoreCase</a:matchingRule>
+                                    <ra:nativeAttributeName>postOfficeBox</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>postOfficeBox</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:element maxOccurs="unbounded" minOccurs="0" name="telephoneNumber" type="xsd:string">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>telephoneNumber</a:displayName>
+                                    <a:displayOrder>150</a:displayOrder>
+                                    <ra:nativeAttributeName>telephoneNumber</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>telephoneNumber</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:element maxOccurs="unbounded" minOccurs="0" name="l" type="xsd:string">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>l</a:displayName>
+                                    <a:displayOrder>160</a:displayOrder>
+                                    <a:matchingRule xmlns:qn711="http://prism.evolveum.com/xml/ns/public/matching-rule-3">qn711:stringIgnoreCase</a:matchingRule>
+                                    <ra:nativeAttributeName>l</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>l</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:element maxOccurs="unbounded" minOccurs="0" name="searchGuide" type="xsd:string">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>searchGuide</a:displayName>
+                                    <a:displayOrder>170</a:displayOrder>
+                                    <ra:nativeAttributeName>searchGuide</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>searchGuide</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:element maxOccurs="unbounded" minOccurs="0" name="description" type="xsd:string">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>description</a:displayName>
+                                    <a:displayOrder>180</a:displayOrder>
+                                    <a:matchingRule xmlns:qn4="http://prism.evolveum.com/xml/ns/public/matching-rule-3">qn4:stringIgnoreCase</a:matchingRule>
+                                    <ra:nativeAttributeName>description</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>description</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:element maxOccurs="unbounded" minOccurs="0" name="businessCategory" type="xsd:string">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>businessCategory</a:displayName>
+                                    <a:displayOrder>190</a:displayOrder>
+                                    <a:matchingRule xmlns:qn317="http://prism.evolveum.com/xml/ns/public/matching-rule-3">qn317:stringIgnoreCase</a:matchingRule>
+                                    <ra:nativeAttributeName>businessCategory</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>businessCategory</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:element name="dn" type="xsd:string">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>dn</a:displayName>
+                                    <a:displayOrder>110</a:displayOrder>
+                                    <a:matchingRule xmlns:qn354="http://prism.evolveum.com/xml/ns/public/matching-rule-3">qn354:distinguishedName</a:matchingRule>
+                                    <ra:nativeAttributeName>dn</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>__NAME__</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:element maxOccurs="unbounded" minOccurs="0" name="telexNumber" type="xsd:string">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>telexNumber</a:displayName>
+                                    <a:displayOrder>200</a:displayOrder>
+                                    <ra:nativeAttributeName>telexNumber</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>telexNumber</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:element maxOccurs="unbounded" minOccurs="0" name="postalCode" type="xsd:string">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>postalCode</a:displayName>
+                                    <a:displayOrder>210</a:displayOrder>
+                                    <a:matchingRule xmlns:qn89="http://prism.evolveum.com/xml/ns/public/matching-rule-3">qn89:stringIgnoreCase</a:matchingRule>
+                                    <ra:nativeAttributeName>postalCode</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>postalCode</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:element maxOccurs="unbounded" minOccurs="0" name="st" type="xsd:string">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>st</a:displayName>
+                                    <a:displayOrder>220</a:displayOrder>
+                                    <a:matchingRule xmlns:qn351="http://prism.evolveum.com/xml/ns/public/matching-rule-3">qn351:stringIgnoreCase</a:matchingRule>
+                                    <ra:nativeAttributeName>st</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>st</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:element maxOccurs="unbounded" minOccurs="0" name="teletexTerminalIdentifier" type="xsd:string">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>teletexTerminalIdentifier</a:displayName>
+                                    <a:displayOrder>230</a:displayOrder>
+                                    <ra:nativeAttributeName>teletexTerminalIdentifier</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>teletexTerminalIdentifier</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:element maxOccurs="unbounded" name="ou" type="xsd:string">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>ou</a:displayName>
+                                    <a:displayOrder>240</a:displayOrder>
+                                    <a:matchingRule xmlns:qn946="http://prism.evolveum.com/xml/ns/public/matching-rule-3">qn946:stringIgnoreCase</a:matchingRule>
+                                    <ra:nativeAttributeName>ou</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>ou</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:element maxOccurs="unbounded" minOccurs="0" name="physicalDeliveryOfficeName" type="xsd:string">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>physicalDeliveryOfficeName</a:displayName>
+                                    <a:displayOrder>250</a:displayOrder>
+                                    <a:matchingRule xmlns:qn645="http://prism.evolveum.com/xml/ns/public/matching-rule-3">qn645:stringIgnoreCase</a:matchingRule>
+                                    <ra:nativeAttributeName>physicalDeliveryOfficeName</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>physicalDeliveryOfficeName</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:element maxOccurs="unbounded" minOccurs="0" name="street" type="xsd:string">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>street</a:displayName>
+                                    <a:displayOrder>260</a:displayOrder>
+                                    <a:matchingRule xmlns:qn170="http://prism.evolveum.com/xml/ns/public/matching-rule-3">qn170:stringIgnoreCase</a:matchingRule>
+                                    <ra:nativeAttributeName>street</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>street</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:element maxOccurs="unbounded" minOccurs="0" name="seeAlso" type="xsd:string">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>seeAlso</a:displayName>
+                                    <a:displayOrder>270</a:displayOrder>
+                                    <a:matchingRule xmlns:qn929="http://prism.evolveum.com/xml/ns/public/matching-rule-3">qn929:distinguishedName</a:matchingRule>
+                                    <ra:nativeAttributeName>seeAlso</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>seeAlso</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:element maxOccurs="unbounded" minOccurs="0" name="registeredAddress" type="xsd:string">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>registeredAddress</a:displayName>
+                                    <a:displayOrder>280</a:displayOrder>
+                                    <ra:nativeAttributeName>registeredAddress</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>registeredAddress</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:element maxOccurs="unbounded" minOccurs="0" name="destinationIndicator" type="xsd:string">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>destinationIndicator</a:displayName>
+                                    <a:displayOrder>290</a:displayOrder>
+                                    <a:matchingRule xmlns:qn393="http://prism.evolveum.com/xml/ns/public/matching-rule-3">qn393:stringIgnoreCase</a:matchingRule>
+                                    <ra:nativeAttributeName>destinationIndicator</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>destinationIndicator</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:element maxOccurs="unbounded" minOccurs="0" name="postalAddress" type="xsd:string">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>postalAddress</a:displayName>
+                                    <a:displayOrder>300</a:displayOrder>
+                                    <ra:nativeAttributeName>postalAddress</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>postalAddress</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:element maxOccurs="unbounded" minOccurs="0" name="x121Address" type="xsd:string">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>x121Address</a:displayName>
+                                    <a:displayOrder>310</a:displayOrder>
+                                    <ra:nativeAttributeName>x121Address</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>x121Address</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:element minOccurs="0" name="preferredDeliveryMethod" type="xsd:string">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>preferredDeliveryMethod</a:displayName>
+                                    <a:displayOrder>320</a:displayOrder>
+                                    <ra:nativeAttributeName>preferredDeliveryMethod</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>preferredDeliveryMethod</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:element minOccurs="0" name="entryUUID" type="xsd:string">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>entryUUID</a:displayName>
+                                    <a:displayOrder>100</a:displayOrder>
+                                    <a:access>read</a:access>
+                                    <a:matchingRule xmlns:qn987="http://prism.evolveum.com/xml/ns/public/matching-rule-3">qn987:uuid</a:matchingRule>
+                                    <ra:nativeAttributeName>entryUUID</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>__UID__</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:any maxOccurs="unbounded" minOccurs="0" namespace="##other" processContents="lax"/>
+                    </xsd:sequence>
+                </xsd:complexType>
+                <xsd:complexType name="inetOrgPerson">
+                    <xsd:annotation>
+                        <xsd:appinfo>
+                            <a:container/>
+                            <ra:resourceObject/>
+                            <ra:identifier>ri:entryUUID</ra:identifier>
+                            <ra:secondaryIdentifier>ri:dn</ra:secondaryIdentifier>
+                            <ra:displayNameAttribute>ri:dn</ra:displayNameAttribute>
+                            <ra:namingAttribute>ri:dn</ra:namingAttribute>
+                            <ra:nativeObjectClass>inetOrgPerson</ra:nativeObjectClass>
+                        </xsd:appinfo>
+                    </xsd:annotation>
+                    <xsd:sequence>
+                        <xsd:element maxOccurs="unbounded" minOccurs="0" name="initials" type="xsd:string">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>initials</a:displayName>
+                                    <a:displayOrder>120</a:displayOrder>
+                                    <a:matchingRule xmlns:qn392="http://prism.evolveum.com/xml/ns/public/matching-rule-3">qn392:stringIgnoreCase</a:matchingRule>
+                                    <ra:nativeAttributeName>initials</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>initials</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:element maxOccurs="unbounded" minOccurs="0" name="homePhone" type="xsd:string">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>homePhone</a:displayName>
+                                    <a:displayOrder>130</a:displayOrder>
+                                    <ra:nativeAttributeName>homePhone</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>homePhone</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:element maxOccurs="unbounded" minOccurs="0" name="audio" type="xsd:base64Binary">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>audio</a:displayName>
+                                    <a:displayOrder>140</a:displayOrder>
+                                    <ra:nativeAttributeName>audio</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>audio</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:element maxOccurs="unbounded" minOccurs="0" name="mail" type="xsd:string">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>mail</a:displayName>
+                                    <a:displayOrder>150</a:displayOrder>
+                                    <a:matchingRule xmlns:qn367="http://prism.evolveum.com/xml/ns/public/matching-rule-3">qn367:stringIgnoreCase</a:matchingRule>
+                                    <ra:nativeAttributeName>mail</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>mail</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:element maxOccurs="unbounded" minOccurs="0" name="carLicense" type="xsd:string">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>carLicense</a:displayName>
+                                    <a:displayOrder>160</a:displayOrder>
+                                    <a:matchingRule xmlns:qn553="http://prism.evolveum.com/xml/ns/public/matching-rule-3">qn553:stringIgnoreCase</a:matchingRule>
+                                    <ra:nativeAttributeName>carLicense</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>carLicense</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:element maxOccurs="unbounded" minOccurs="0" name="departmentNumber" type="xsd:string">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>departmentNumber</a:displayName>
+                                    <a:displayOrder>170</a:displayOrder>
+                                    <a:matchingRule xmlns:qn93="http://prism.evolveum.com/xml/ns/public/matching-rule-3">qn93:stringIgnoreCase</a:matchingRule>
+                                    <ra:nativeAttributeName>departmentNumber</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>departmentNumber</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:element maxOccurs="unbounded" minOccurs="0" name="manager" type="xsd:string">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>manager</a:displayName>
+                                    <a:displayOrder>180</a:displayOrder>
+                                    <a:matchingRule xmlns:qn16="http://prism.evolveum.com/xml/ns/public/matching-rule-3">qn16:distinguishedName</a:matchingRule>
+                                    <ra:nativeAttributeName>manager</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>manager</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:element maxOccurs="unbounded" minOccurs="0" name="businessCategory" type="xsd:string">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>businessCategory</a:displayName>
+                                    <a:displayOrder>190</a:displayOrder>
+                                    <a:matchingRule xmlns:qn603="http://prism.evolveum.com/xml/ns/public/matching-rule-3">qn603:stringIgnoreCase</a:matchingRule>
+                                    <ra:nativeAttributeName>businessCategory</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>businessCategory</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:element maxOccurs="unbounded" minOccurs="0" name="homePostalAddress" type="xsd:string">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>homePostalAddress</a:displayName>
+                                    <a:displayOrder>200</a:displayOrder>
+                                    <ra:nativeAttributeName>homePostalAddress</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>homePostalAddress</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:element maxOccurs="unbounded" minOccurs="0" name="secretary" type="xsd:string">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>secretary</a:displayName>
+                                    <a:displayOrder>210</a:displayOrder>
+                                    <a:matchingRule xmlns:qn923="http://prism.evolveum.com/xml/ns/public/matching-rule-3">qn923:distinguishedName</a:matchingRule>
+                                    <ra:nativeAttributeName>secretary</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>secretary</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:element maxOccurs="unbounded" minOccurs="0" name="photo" type="xsd:base64Binary">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>photo</a:displayName>
+                                    <a:displayOrder>220</a:displayOrder>
+                                    <ra:nativeAttributeName>photo</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>photo</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:element maxOccurs="unbounded" minOccurs="0" name="labeledURI" type="xsd:string">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>labeledURI</a:displayName>
+                                    <a:displayOrder>230</a:displayOrder>
+                                    <ra:nativeAttributeName>labeledURI</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>labeledURI</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:element minOccurs="0" name="displayName" type="xsd:string">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>displayName</a:displayName>
+                                    <a:displayOrder>240</a:displayOrder>
+                                    <a:matchingRule xmlns:qn747="http://prism.evolveum.com/xml/ns/public/matching-rule-3">qn747:stringIgnoreCase</a:matchingRule>
+                                    <ra:nativeAttributeName>displayName</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>displayName</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:element maxOccurs="unbounded" minOccurs="0" name="pager" type="xsd:string">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>pager</a:displayName>
+                                    <a:displayOrder>250</a:displayOrder>
+                                    <ra:nativeAttributeName>pager</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>pager</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:element maxOccurs="unbounded" minOccurs="0" name="roomNumber" type="xsd:string">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>roomNumber</a:displayName>
+                                    <a:displayOrder>260</a:displayOrder>
+                                    <a:matchingRule xmlns:qn265="http://prism.evolveum.com/xml/ns/public/matching-rule-3">qn265:stringIgnoreCase</a:matchingRule>
+                                    <ra:nativeAttributeName>roomNumber</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>roomNumber</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:element maxOccurs="unbounded" minOccurs="0" name="physicalDeliveryOfficeName" type="xsd:string">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>physicalDeliveryOfficeName</a:displayName>
+                                    <a:displayOrder>270</a:displayOrder>
+                                    <a:matchingRule xmlns:qn650="http://prism.evolveum.com/xml/ns/public/matching-rule-3">qn650:stringIgnoreCase</a:matchingRule>
+                                    <ra:nativeAttributeName>physicalDeliveryOfficeName</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>physicalDeliveryOfficeName</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:element maxOccurs="unbounded" minOccurs="0" name="uid" type="xsd:string">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>uid</a:displayName>
+                                    <a:displayOrder>280</a:displayOrder>
+                                    <a:matchingRule xmlns:qn466="http://prism.evolveum.com/xml/ns/public/matching-rule-3">qn466:stringIgnoreCase</a:matchingRule>
+                                    <ra:nativeAttributeName>uid</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>uid</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:element maxOccurs="unbounded" minOccurs="0" name="seeAlso" type="xsd:string">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>seeAlso</a:displayName>
+                                    <a:displayOrder>290</a:displayOrder>
+                                    <a:matchingRule xmlns:qn793="http://prism.evolveum.com/xml/ns/public/matching-rule-3">qn793:distinguishedName</a:matchingRule>
+                                    <ra:nativeAttributeName>seeAlso</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>seeAlso</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:element maxOccurs="unbounded" minOccurs="0" name="destinationIndicator" type="xsd:string">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>destinationIndicator</a:displayName>
+                                    <a:displayOrder>300</a:displayOrder>
+                                    <a:matchingRule xmlns:qn208="http://prism.evolveum.com/xml/ns/public/matching-rule-3">qn208:stringIgnoreCase</a:matchingRule>
+                                    <ra:nativeAttributeName>destinationIndicator</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>destinationIndicator</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:element maxOccurs="unbounded" minOccurs="0" name="postalAddress" type="xsd:string">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>postalAddress</a:displayName>
+                                    <a:displayOrder>310</a:displayOrder>
+                                    <ra:nativeAttributeName>postalAddress</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>postalAddress</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:element minOccurs="0" name="preferredLanguage" type="xsd:string">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>preferredLanguage</a:displayName>
+                                    <a:displayOrder>320</a:displayOrder>
+                                    <a:matchingRule xmlns:qn260="http://prism.evolveum.com/xml/ns/public/matching-rule-3">qn260:stringIgnoreCase</a:matchingRule>
+                                    <ra:nativeAttributeName>preferredLanguage</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>preferredLanguage</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:element minOccurs="0" name="preferredDeliveryMethod" type="xsd:string">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>preferredDeliveryMethod</a:displayName>
+                                    <a:displayOrder>330</a:displayOrder>
+                                    <ra:nativeAttributeName>preferredDeliveryMethod</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>preferredDeliveryMethod</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:element maxOccurs="unbounded" minOccurs="0" name="facsimileTelephoneNumber" type="xsd:string">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>facsimileTelephoneNumber</a:displayName>
+                                    <a:displayOrder>340</a:displayOrder>
+                                    <ra:nativeAttributeName>facsimileTelephoneNumber</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>facsimileTelephoneNumber</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:element maxOccurs="unbounded" minOccurs="0" name="internationalISDNNumber" type="xsd:string">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>internationalISDNNumber</a:displayName>
+                                    <a:displayOrder>360</a:displayOrder>
+                                    <ra:nativeAttributeName>internationalISDNNumber</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>internationalISDNNumber</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:element maxOccurs="unbounded" minOccurs="0" name="postOfficeBox" type="xsd:string">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>postOfficeBox</a:displayName>
+                                    <a:displayOrder>370</a:displayOrder>
+                                    <a:matchingRule xmlns:qn738="http://prism.evolveum.com/xml/ns/public/matching-rule-3">qn738:stringIgnoreCase</a:matchingRule>
+                                    <ra:nativeAttributeName>postOfficeBox</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>postOfficeBox</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:element maxOccurs="unbounded" minOccurs="0" name="telephoneNumber" type="xsd:string">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>telephoneNumber</a:displayName>
+                                    <a:displayOrder>380</a:displayOrder>
+                                    <ra:nativeAttributeName>telephoneNumber</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>telephoneNumber</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:element maxOccurs="unbounded" minOccurs="0" name="l" type="xsd:string">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>l</a:displayName>
+                                    <a:displayOrder>390</a:displayOrder>
+                                    <a:matchingRule xmlns:qn419="http://prism.evolveum.com/xml/ns/public/matching-rule-3">qn419:stringIgnoreCase</a:matchingRule>
+                                    <ra:nativeAttributeName>l</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>l</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:element minOccurs="0" name="employeeNumber" type="xsd:string">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>employeeNumber</a:displayName>
+                                    <a:displayOrder>400</a:displayOrder>
+                                    <a:matchingRule xmlns:qn816="http://prism.evolveum.com/xml/ns/public/matching-rule-3">qn816:stringIgnoreCase</a:matchingRule>
+                                    <ra:nativeAttributeName>employeeNumber</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>employeeNumber</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:element maxOccurs="unbounded" minOccurs="0" name="jpegPhoto" type="xsd:base64Binary">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>jpegPhoto</a:displayName>
+                                    <a:displayOrder>410</a:displayOrder>
+                                    <ra:nativeAttributeName>jpegPhoto</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>jpegPhoto</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:element maxOccurs="unbounded" minOccurs="0" name="o" type="xsd:string">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>o</a:displayName>
+                                    <a:displayOrder>420</a:displayOrder>
+                                    <a:matchingRule xmlns:qn371="http://prism.evolveum.com/xml/ns/public/matching-rule-3">qn371:stringIgnoreCase</a:matchingRule>
+                                    <ra:nativeAttributeName>o</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>o</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:element maxOccurs="unbounded" minOccurs="0" name="userPKCS12" type="xsd:base64Binary">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>userPKCS12</a:displayName>
+                                    <a:displayOrder>430</a:displayOrder>
+                                    <ra:nativeAttributeName>userPKCS12</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>userPKCS12</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:element maxOccurs="unbounded" minOccurs="0" name="description" type="xsd:string">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>description</a:displayName>
+                                    <a:displayOrder>440</a:displayOrder>
+                                    <a:matchingRule xmlns:qn311="http://prism.evolveum.com/xml/ns/public/matching-rule-3">qn311:stringIgnoreCase</a:matchingRule>
+                                    <ra:nativeAttributeName>description</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>description</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:element name="dn" type="xsd:string">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>dn</a:displayName>
+                                    <a:displayOrder>110</a:displayOrder>
+                                    <a:matchingRule xmlns:qn196="http://prism.evolveum.com/xml/ns/public/matching-rule-3">qn196:distinguishedName</a:matchingRule>
+                                    <ra:nativeAttributeName>dn</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>__NAME__</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:element maxOccurs="unbounded" name="sn" type="xsd:string">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>sn</a:displayName>
+                                    <a:displayOrder>450</a:displayOrder>
+                                    <a:matchingRule xmlns:qn301="http://prism.evolveum.com/xml/ns/public/matching-rule-3">qn301:stringIgnoreCase</a:matchingRule>
+                                    <ra:nativeAttributeName>sn</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>sn</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:element maxOccurs="unbounded" minOccurs="0" name="givenName" type="xsd:string">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>givenName</a:displayName>
+                                    <a:displayOrder>460</a:displayOrder>
+                                    <a:matchingRule xmlns:qn666="http://prism.evolveum.com/xml/ns/public/matching-rule-3">qn666:stringIgnoreCase</a:matchingRule>
+                                    <ra:nativeAttributeName>givenName</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>givenName</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:element maxOccurs="unbounded" minOccurs="0" name="telexNumber" type="xsd:string">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>telexNumber</a:displayName>
+                                    <a:displayOrder>470</a:displayOrder>
+                                    <ra:nativeAttributeName>telexNumber</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>telexNumber</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:element maxOccurs="unbounded" minOccurs="0" name="postalCode" type="xsd:string">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>postalCode</a:displayName>
+                                    <a:displayOrder>480</a:displayOrder>
+                                    <a:matchingRule xmlns:qn285="http://prism.evolveum.com/xml/ns/public/matching-rule-3">qn285:stringIgnoreCase</a:matchingRule>
+                                    <ra:nativeAttributeName>postalCode</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>postalCode</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:element maxOccurs="unbounded" minOccurs="0" name="userSMIMECertificate" type="xsd:base64Binary">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>userSMIMECertificate</a:displayName>
+                                    <a:displayOrder>490</a:displayOrder>
+                                    <ra:nativeAttributeName>userSMIMECertificate</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>userSMIMECertificate</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:element maxOccurs="unbounded" minOccurs="0" name="userCertificate" type="xsd:base64Binary">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>userCertificate</a:displayName>
+                                    <a:displayOrder>500</a:displayOrder>
+                                    <ra:nativeAttributeName>userCertificate</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>userCertificate</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:element maxOccurs="unbounded" minOccurs="0" name="st" type="xsd:string">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>st</a:displayName>
+                                    <a:displayOrder>510</a:displayOrder>
+                                    <a:matchingRule xmlns:qn837="http://prism.evolveum.com/xml/ns/public/matching-rule-3">qn837:stringIgnoreCase</a:matchingRule>
+                                    <ra:nativeAttributeName>st</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>st</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:element maxOccurs="unbounded" minOccurs="0" name="teletexTerminalIdentifier" type="xsd:string">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>teletexTerminalIdentifier</a:displayName>
+                                    <a:displayOrder>520</a:displayOrder>
+                                    <ra:nativeAttributeName>teletexTerminalIdentifier</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>teletexTerminalIdentifier</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:element maxOccurs="unbounded" minOccurs="0" name="ou" type="xsd:string">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>ou</a:displayName>
+                                    <a:displayOrder>530</a:displayOrder>
+                                    <a:matchingRule xmlns:qn528="http://prism.evolveum.com/xml/ns/public/matching-rule-3">qn528:stringIgnoreCase</a:matchingRule>
+                                    <ra:nativeAttributeName>ou</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>ou</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:element maxOccurs="unbounded" minOccurs="0" name="street" type="xsd:string">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>street</a:displayName>
+                                    <a:displayOrder>540</a:displayOrder>
+                                    <a:matchingRule xmlns:qn610="http://prism.evolveum.com/xml/ns/public/matching-rule-3">qn610:stringIgnoreCase</a:matchingRule>
+                                    <ra:nativeAttributeName>street</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>street</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:element maxOccurs="unbounded" name="cn" type="xsd:string">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>cn</a:displayName>
+                                    <a:displayOrder>550</a:displayOrder>
+                                    <a:matchingRule xmlns:qn444="http://prism.evolveum.com/xml/ns/public/matching-rule-3">qn444:stringIgnoreCase</a:matchingRule>
+                                    <ra:nativeAttributeName>cn</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>cn</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:element maxOccurs="unbounded" minOccurs="0" name="registeredAddress" type="xsd:string">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>registeredAddress</a:displayName>
+                                    <a:displayOrder>560</a:displayOrder>
+                                    <ra:nativeAttributeName>registeredAddress</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>registeredAddress</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:element maxOccurs="unbounded" minOccurs="0" name="x121Address" type="xsd:string">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>x121Address</a:displayName>
+                                    <a:displayOrder>570</a:displayOrder>
+                                    <ra:nativeAttributeName>x121Address</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>x121Address</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:element maxOccurs="unbounded" minOccurs="0" name="title" type="xsd:string">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>title</a:displayName>
+                                    <a:displayOrder>580</a:displayOrder>
+                                    <a:matchingRule xmlns:qn659="http://prism.evolveum.com/xml/ns/public/matching-rule-3">qn659:stringIgnoreCase</a:matchingRule>
+                                    <ra:nativeAttributeName>title</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>title</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:element maxOccurs="unbounded" minOccurs="0" name="x500UniqueIdentifier" type="xsd:base64Binary">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>x500UniqueIdentifier</a:displayName>
+                                    <a:displayOrder>590</a:displayOrder>
+                                    <ra:nativeAttributeName>x500UniqueIdentifier</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>x500UniqueIdentifier</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:element maxOccurs="unbounded" minOccurs="0" name="mobile" type="xsd:string">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>mobile</a:displayName>
+                                    <a:displayOrder>600</a:displayOrder>
+                                    <ra:nativeAttributeName>mobile</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>mobile</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:element minOccurs="0" name="entryUUID" type="xsd:string">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>entryUUID</a:displayName>
+                                    <a:displayOrder>100</a:displayOrder>
+                                    <a:access>read</a:access>
+                                    <a:matchingRule xmlns:qn756="http://prism.evolveum.com/xml/ns/public/matching-rule-3">qn756:uuid</a:matchingRule>
+                                    <ra:nativeAttributeName>entryUUID</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>__UID__</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:element maxOccurs="unbounded" minOccurs="0" name="employeeType" type="xsd:string">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:processing>ignore</a:processing>
+                                    <a:displayName>employeeType</a:displayName>
+                                    <a:displayOrder>350</a:displayOrder>
+                                    <a:matchingRule xmlns:qn483="http://prism.evolveum.com/xml/ns/public/matching-rule-3">qn483:stringIgnoreCase</a:matchingRule>
+                                    <ra:nativeAttributeName>employeeType</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>employeeType</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:any maxOccurs="unbounded" minOccurs="0" namespace="##other" processContents="lax"/>
+                    </xsd:sequence>
+                </xsd:complexType>
+                <xsd:complexType name="groupOfNames">
+                    <xsd:annotation>
+                        <xsd:appinfo>
+                            <a:container/>
+                            <ra:resourceObject/>
+                            <ra:identifier>ri:entryUUID</ra:identifier>
+                            <ra:secondaryIdentifier>ri:dn</ra:secondaryIdentifier>
+                            <ra:displayNameAttribute>ri:dn</ra:displayNameAttribute>
+                            <ra:namingAttribute>ri:dn</ra:namingAttribute>
+                            <ra:nativeObjectClass>groupOfNames</ra:nativeObjectClass>
+                        </xsd:appinfo>
+                    </xsd:annotation>
+                    <xsd:sequence>
+                        <xsd:element maxOccurs="unbounded" minOccurs="0" name="owner" type="xsd:string">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>owner</a:displayName>
+                                    <a:displayOrder>120</a:displayOrder>
+                                    <a:matchingRule xmlns:qn704="http://prism.evolveum.com/xml/ns/public/matching-rule-3">qn704:distinguishedName</a:matchingRule>
+                                    <ra:nativeAttributeName>owner</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>owner</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:element maxOccurs="unbounded" minOccurs="0" name="seeAlso" type="xsd:string">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>seeAlso</a:displayName>
+                                    <a:displayOrder>130</a:displayOrder>
+                                    <a:matchingRule xmlns:qn597="http://prism.evolveum.com/xml/ns/public/matching-rule-3">qn597:distinguishedName</a:matchingRule>
+                                    <ra:nativeAttributeName>seeAlso</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>seeAlso</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:element maxOccurs="unbounded" minOccurs="0" name="description" type="xsd:string">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>description</a:displayName>
+                                    <a:displayOrder>140</a:displayOrder>
+                                    <a:matchingRule xmlns:qn205="http://prism.evolveum.com/xml/ns/public/matching-rule-3">qn205:stringIgnoreCase</a:matchingRule>
+                                    <ra:nativeAttributeName>description</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>description</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:element maxOccurs="unbounded" minOccurs="0" name="ou" type="xsd:string">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>ou</a:displayName>
+                                    <a:displayOrder>150</a:displayOrder>
+                                    <a:matchingRule xmlns:qn320="http://prism.evolveum.com/xml/ns/public/matching-rule-3">qn320:stringIgnoreCase</a:matchingRule>
+                                    <ra:nativeAttributeName>ou</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>ou</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:element maxOccurs="unbounded" minOccurs="0" name="businessCategory" type="xsd:string">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>businessCategory</a:displayName>
+                                    <a:displayOrder>160</a:displayOrder>
+                                    <a:matchingRule xmlns:qn433="http://prism.evolveum.com/xml/ns/public/matching-rule-3">qn433:stringIgnoreCase</a:matchingRule>
+                                    <ra:nativeAttributeName>businessCategory</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>businessCategory</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:element name="dn" type="xsd:string">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>dn</a:displayName>
+                                    <a:displayOrder>110</a:displayOrder>
+                                    <a:matchingRule xmlns:qn101="http://prism.evolveum.com/xml/ns/public/matching-rule-3">qn101:distinguishedName</a:matchingRule>
+                                    <ra:nativeAttributeName>dn</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>__NAME__</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:element maxOccurs="unbounded" name="cn" type="xsd:string">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>cn</a:displayName>
+                                    <a:displayOrder>170</a:displayOrder>
+                                    <a:matchingRule xmlns:qn183="http://prism.evolveum.com/xml/ns/public/matching-rule-3">qn183:stringIgnoreCase</a:matchingRule>
+                                    <ra:nativeAttributeName>cn</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>cn</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:element maxOccurs="unbounded" minOccurs="0" name="member" type="xsd:string">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>member</a:displayName>
+                                    <a:displayOrder>180</a:displayOrder>
+                                    <a:matchingRule xmlns:qn214="http://prism.evolveum.com/xml/ns/public/matching-rule-3">qn214:distinguishedName</a:matchingRule>
+                                    <ra:nativeAttributeName>member</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>member</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:element maxOccurs="unbounded" minOccurs="0" name="o" type="xsd:string">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>o</a:displayName>
+                                    <a:displayOrder>190</a:displayOrder>
+                                    <a:matchingRule xmlns:qn657="http://prism.evolveum.com/xml/ns/public/matching-rule-3">qn657:stringIgnoreCase</a:matchingRule>
+                                    <ra:nativeAttributeName>o</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>o</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:element minOccurs="0" name="entryUUID" type="xsd:string">
+                            <xsd:annotation>
+                                <xsd:appinfo>
+                                    <a:displayName>entryUUID</a:displayName>
+                                    <a:displayOrder>100</a:displayOrder>
+                                    <a:access>read</a:access>
+                                    <a:matchingRule xmlns:qn427="http://prism.evolveum.com/xml/ns/public/matching-rule-3">qn427:uuid</a:matchingRule>
+                                    <ra:nativeAttributeName>entryUUID</ra:nativeAttributeName>
+                                    <ra:frameworkAttributeName>__UID__</ra:frameworkAttributeName>
+                                </xsd:appinfo>
+                            </xsd:annotation>
+                        </xsd:element>
+                        <xsd:any maxOccurs="unbounded" minOccurs="0" namespace="##other" processContents="lax"/>
+                    </xsd:sequence>
+                </xsd:complexType>
+            </xsd:schema>
+    </definition>
+</schema>

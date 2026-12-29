@@ -1,0 +1,24 @@
+dn: ou=people,dc=example,dc=com
+objectClass: organizationalUnit
+ou: people
+
+dn: ou=groups,dc=example,dc=com
+objectClass: organizationalUnit
+ou: groups
+
+dn: ou=teams,dc=example,dc=com
+objectClass: organizationalUnit
+ou: teams
+
+dn: cn=Sales,ou=groups,dc=example,dc=com
+objectClass: groupOfNames
+cn: Sales
+
+dn: cn=IT,ou=groups,dc=example,dc=com
+objectClass: groupOfNames
+cn: IT
+
+dn: cn=Blue,ou=teams,dc=example,dc=com
+objectClass: groupOfNames
+cn: Blue
+

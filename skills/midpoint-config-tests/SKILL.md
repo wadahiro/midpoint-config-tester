@@ -91,7 +91,8 @@ A resource that inherits one through `<super>` has it (no entry of its own; not 
     `__NAME__ is required`;
   - attributes only scripts read (`basic.getAttributeValue(projection, "x")`): `attributes: { user: [x] }`; all the
     columns of a CSV or TSV source, from a file's header line: `attributes: { user: { header: <file> } }`;
-  - DNs that match regardless of case: `caseInsensitiveNames: true`;
+  - DNs that match regardless of case: `caseInsensitiveNames: true` (a stored schema's matching rules say so
+    themselves);
   - attributes multi-valued on the real system: `multiValued: { Profile: [settings] }` (an error like "Attempt
     to replace 2 values to a single-valued item" on a target attribute);
   - `key=value` values the target system keeps one per key (a map: an added value replaces its key's value, a removed

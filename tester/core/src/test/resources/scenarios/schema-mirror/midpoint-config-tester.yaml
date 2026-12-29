@@ -1,0 +1,9 @@
+# scenarios/schema-ldap on the mirror, with the <schema> of the LDAP connector (GroupSearchByDnMirrorScenarioTest).
+config:
+  dirs: [../schema-ldap/objects]
+  properties: { ldapBase: "dc=example,dc=com", mailDomain: example.com }
+  overlays:
+    # 4.11: the system configuration of a deployment that scripts in Groovy, as upgraded (../groovy-4.11)
+    "4.11": { dirs: [../groovy-4.11] }
+targets:
+  LDAP: { connector: mirror, schema: ldap-schema.xml }

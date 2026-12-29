@@ -10,6 +10,7 @@ import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 
 import com.github.wadahiro.midpoint.tester.ResourceOptions;
+import com.github.wadahiro.midpoint.tester.mirror.MatchingRule;
 import com.github.wadahiro.midpoint.tester.mirror.MirrorClass;
 import com.github.wadahiro.midpoint.tester.mirror.MirrorObject;
 import com.github.wadahiro.midpoint.tester.mirror.MirrorResource;
@@ -68,6 +69,32 @@ class MirrorResourceXmlTest {
                 .contains("$shadow/attributes/ri:distinguishedName", ">ri:distinguishedName</ref>", "<configured/>")
                 .contains("connector-oid", "mirror:instanceId", ">r1<")
                 .doesNotContain("real-connector", "<x/>", "<schema>", "<native>");
+    }
+
+    @Test
+    void storedSchema_matchingRules() {
+        String rule = "<xsd:annotation><xsd:appinfo><a:matchingRule xmlns:mr='urn:mr'>mr:%s</a:matchingRule>%s"
+                + "</xsd:appinfo></xsd:annotation>";
+        MirrorResourceXml r = transform(HEAD
+                + "<schema><definition><xsd:schema><xsd:complexType name='group'><xsd:sequence>"
+                + "<xsd:element name='dn'>" + String.format(rule, "distinguishedName",
+                        "<ra:frameworkAttributeName>__NAME__</ra:frameworkAttributeName>") + "</xsd:element>"
+                + "<xsd:element name='entryUUID'>" + String.format(rule, "uuid",
+                        "<ra:frameworkAttributeName>__UID__</ra:frameworkAttributeName>") + "</xsd:element>"
+                + "<xsd:element name='cn' type='xsd:string'>" + String.format(rule, "stringIgnoreCase", "")
+                + "</xsd:element>"
+                + "<xsd:element name='code' type='xsd:string'>" + String.format(rule, "polyStringNorm", "")
+                + "</xsd:element>"
+                + "<xsd:element name='info' type='xsd:string'/>"
+                + "</xsd:sequence></xsd:complexType></xsd:schema></definition></schema></resource>");
+
+        MirrorClass group = classes(r).get("group");
+        assertThat(group.nameRule).isEqualTo(MatchingRule.DISTINGUISHED_NAME);
+        assertThat(group.uidRule).isEqualTo(MatchingRule.UUID);
+        assertThat(group.attributes.get("cn").matchingRule).isEqualTo(MatchingRule.STRING_IGNORE_CASE);
+        assertThat(group.attributes.get("code").matchingRule).isNull();
+        assertThat(group.attributes.get("info").matchingRule).isNull();
+        assertThat(r.warnings).anyMatch(w -> w.contains("polyStringNorm"));
     }
 
     @Test

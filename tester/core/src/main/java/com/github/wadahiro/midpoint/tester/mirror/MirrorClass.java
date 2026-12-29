@@ -40,6 +40,9 @@ public final class MirrorClass {
      * midPoint shows ConnId's {@code __UID__} as {@code icfs:uid}, apart from the name); see {@link #withGeneratedUid}.
      */
     public final boolean generatedConnIdUid;
+    /** The matching rules of ConnId's {@code __NAME__} and {@code __UID__} (null: values compare as they are). */
+    public final MatchingRule nameRule;
+    public final MatchingRule uidRule;
 
     public MirrorClass(String midPointName, String connIdName, String namingAttribute, String uidAttribute,
             boolean activation, boolean password, Map<String, MirrorAttribute> attributes) {
@@ -65,14 +68,16 @@ public final class MirrorClass {
             PasswordReading passwordReading, boolean passwordReturnedByDefault,
             Map<String, MirrorAttribute> attributes, Map<String, MirrorLink> computed) {
         this(midPointName, connIdName, namingAttribute, uidAttribute, activation, password, validFrom, validTo,
-                passwordReading, passwordReturnedByDefault, attributes, computed, null, false, false);
+                passwordReading, passwordReturnedByDefault, attributes, computed, null, false, false, null, null);
     }
 
     private MirrorClass(String midPointName, String connIdName, String namingAttribute, String uidAttribute,
             boolean activation, boolean password, boolean validFrom, boolean validTo,
             PasswordReading passwordReading, boolean passwordReturnedByDefault,
             Map<String, MirrorAttribute> attributes, Map<String, MirrorLink> computed, String uidValue,
-            boolean uidAdoptsExisting, boolean generatedConnIdUid) {
+            boolean uidAdoptsExisting, boolean generatedConnIdUid, MatchingRule nameRule, MatchingRule uidRule) {
+        this.nameRule = nameRule;
+        this.uidRule = uidRule;
         this.uidValue = uidValue;
         this.uidAdoptsExisting = uidAdoptsExisting;
         this.generatedConnIdUid = generatedConnIdUid;
@@ -94,12 +99,14 @@ public final class MirrorClass {
     /** This class with one more computed attribute (multi-valued, read-only strings). */
     public MirrorClass withComputed(String attribute, MirrorLink link) {
         Map<String, MirrorAttribute> newAttributes = new LinkedHashMap<>(attributes);
-        newAttributes.put(attribute, new MirrorAttribute(attribute, String.class, true, true, false, false));
+        MirrorAttribute declared = attributes.get(attribute);
+        newAttributes.put(attribute, new MirrorAttribute(attribute, String.class, true, true, false, false)
+                .withMatchingRule(declared != null ? declared.matchingRule : null));
         Map<String, MirrorLink> newComputed = new LinkedHashMap<>(computed);
         newComputed.put(attribute, link);
         return new MirrorClass(midPointName, connIdName, namingAttribute, uidAttribute, activation, password,
                 validFrom, validTo, passwordReading, passwordReturnedByDefault, newAttributes, newComputed, uidValue,
-                uidAdoptsExisting, generatedConnIdUid);
+                uidAdoptsExisting, generatedConnIdUid, nameRule, uidRule);
     }
 
     /** This class with one more attribute, multi-valued, read only (the target system's, not computed here). */
@@ -108,7 +115,7 @@ public final class MirrorClass {
         newAttributes.putIfAbsent(attribute, new MirrorAttribute(attribute, String.class, true, true, false, false));
         return new MirrorClass(midPointName, connIdName, namingAttribute, uidAttribute, activation, password,
                 validFrom, validTo, passwordReading, passwordReturnedByDefault, newAttributes, computed, uidValue,
-                uidAdoptsExisting, generatedConnIdUid);
+                uidAdoptsExisting, generatedConnIdUid, nameRule, uidRule);
     }
 
     /**
@@ -138,21 +145,27 @@ public final class MirrorClass {
         newAttributes.put(attribute, change.apply(a));
         return new MirrorClass(midPointName, connIdName, namingAttribute, uidAttribute, activation, password,
                 validFrom, validTo, passwordReading, passwordReturnedByDefault, newAttributes, computed, uidValue,
-                uidAdoptsExisting, generatedConnIdUid);
+                uidAdoptsExisting, generatedConnIdUid, nameRule, uidRule);
+    }
+
+    public MirrorClass withIdentifierRules(MatchingRule name, MatchingRule uid) {
+        return new MirrorClass(midPointName, connIdName, namingAttribute, uidAttribute, activation, password,
+                validFrom, validTo, passwordReading, passwordReturnedByDefault, attributes, computed, uidValue,
+                uidAdoptsExisting, generatedConnIdUid, name, uid);
     }
 
     /** This class with the validity dates of the activation capability (or without them). */
     public MirrorClass withValidity(boolean validFrom, boolean validTo) {
         return new MirrorClass(midPointName, connIdName, namingAttribute, uidAttribute, activation, password,
                 validFrom, validTo, passwordReading, passwordReturnedByDefault, attributes, computed, uidValue,
-                uidAdoptsExisting, generatedConnIdUid);
+                uidAdoptsExisting, generatedConnIdUid, nameRule, uidRule);
     }
 
     /** This class with the password read back as the real connector does it (see {@link PasswordReading}). */
     public MirrorClass withPasswordReading(PasswordReading reading, boolean returnedByDefault) {
         return new MirrorClass(midPointName, connIdName, namingAttribute, uidAttribute, activation, password,
                 validFrom, validTo, reading, returnedByDefault, attributes, computed, uidValue,
-                uidAdoptsExisting, generatedConnIdUid);
+                uidAdoptsExisting, generatedConnIdUid, nameRule, uidRule);
     }
 
     /**
@@ -173,7 +186,7 @@ public final class MirrorClass {
         }
         return new MirrorClass(midPointName, connIdName, namingAttribute, uidAttribute, activation, password,
                 validFrom, validTo, passwordReading, passwordReturnedByDefault, attributes, computed, expression,
-                adoptExisting, generatedConnIdUid);
+                adoptExisting, generatedConnIdUid, nameRule, uidRule);
     }
 
     /**
@@ -194,7 +207,7 @@ public final class MirrorClass {
     public MirrorClass withGeneratedUid() {
         return new MirrorClass(midPointName, connIdName, namingAttribute, uidAttribute, activation, password,
                 validFrom, validTo, passwordReading, passwordReturnedByDefault, attributes, computed, uidValue,
-                uidAdoptsExisting, true);
+                uidAdoptsExisting, true, nameRule, uidRule);
     }
 
     /**

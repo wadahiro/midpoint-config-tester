@@ -23,7 +23,9 @@ written to `<workDir>/tester-resources/`.
 that inherits (`<super>`) is mirrored from what it declares together with its ancestors, the stored schema and
 `schemaHandling` among it (not on a real connector, nor one a test imports itself). A `TargetSystem` reads and changes it
 with the real resource's names: objects by their naming attribute (`icfs:name`, or e.g. the DN), attributes by local
-name. A test's write of an attribute the object class does not have (`t.target(...).add`, `modify`) is refused
+name. The stored schema's matching rules (`a:matchingRule`, e.g. `distinguishedName` on a directory's `dn`) are
+declared as the real connector declares them, so midPoint normalizes and classifies the shadows as in production, and
+the mirror compares those values regardless of case. A test's write of an attribute the object class does not have (`t.target(...).add`, `modify`) is refused
 (`IllegalArgumentException`): midPoint would never see it, so it is a typo of the test. Validity dates (ConnId's `__ENABLE_DATE__` / `__DISABLE_DATE__`, midPoint's `activation/validFrom` / `validTo`)
 are there when the native capabilities list them, or, without those, when `schemaHandling` maps them; they are
 attributes in milliseconds (`attribute(account, "__ENABLE_DATE__")`). A status simulated with an attribute
@@ -54,7 +56,7 @@ TargetSystem ldap = mp.importResource(new File(CONFIG, "resource-ldap.xml"),
         ResourceOptions.defaults()
                 .computed("memberOf", "groupOfNames", "member")   // computed by the target system
                 .referentialIntegrity()                           // renames and deletes keep references valid
-                .caseInsensitiveNames());                         // DNs match regardless of case
+                .caseInsensitiveNames());                         // DNs match regardless of case (no stored schema)
 ldap.addAccount("uid=jdoe,ou=people,dc=example,dc=com", Map.of("cn", "John Doe"));
 ldap.attributeValues("uid=jdoe,ou=people,dc=example,dc=com", "memberOf");
 ```

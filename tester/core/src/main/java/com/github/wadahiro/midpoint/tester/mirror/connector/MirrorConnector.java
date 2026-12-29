@@ -65,6 +65,7 @@ import org.identityconnectors.framework.spi.operations.SyncOp;
 import org.identityconnectors.framework.spi.operations.TestOp;
 import org.identityconnectors.framework.spi.operations.UpdateDeltaOp;
 
+import com.github.wadahiro.midpoint.tester.mirror.MatchingRule;
 import com.github.wadahiro.midpoint.tester.mirror.MirrorAttribute;
 import com.github.wadahiro.midpoint.tester.mirror.MirrorClass;
 import com.github.wadahiro.midpoint.tester.mirror.MirrorObject;
@@ -77,7 +78,8 @@ import com.github.wadahiro.midpoint.tester.mirror.MirrorStore;
  * support), so midPoint sees the same resource as in production and needs no change of its configuration.
  *
  * Search filters are evaluated with ConnId's own {@link Filter#accept(ConnectorObject)}, also on computed attributes;
- * names compare regardless of case if the resource says so ({@link MirrorResource#caseInsensitiveNames()}).
+ * values compare regardless of case where their matching rule says so ({@link MatchingRule}), and names also if the
+ * resource says so ({@link MirrorResource#caseInsensitiveNames()}).
  *
  * Live synchronization works as the CSV connector's: a token stands for the content at that moment, and a run reports
  * what differs from it ({@link MirrorResource#changesSince}), changes made by midPoint and by the test alike.
@@ -149,12 +151,14 @@ public class MirrorConnector
             if (c.namingAttribute != null) {
                 name.setNativeName(c.namingAttribute);
             }
+            subtype(name, String.class, c.nameRule);
             oc.addAttributeInfo(name.build());
             if (c.declaresUid()) {
                 AttributeInfoBuilder uid = new AttributeInfoBuilder(Uid.NAME, String.class);
                 if (c.uidAttribute != null) {
                     uid.setNativeName(c.uidAttribute);
                 }
+                subtype(uid, String.class, c.uidRule);
                 uid.setCreateable(false);
                 uid.setUpdateable(false);
                 oc.addAttributeInfo(uid.build());
@@ -166,6 +170,7 @@ public class MirrorConnector
                 attr.setReturnedByDefault(a.readable); // ConnId: an attribute it cannot read is not returned by default
                 attr.setCreateable(a.creatable);
                 attr.setUpdateable(a.updatable);
+                subtype(attr, a.type, a.matchingRule);
                 oc.addAttributeInfo(attr.build());
             }
             if (c.activation) {
@@ -190,6 +195,12 @@ public class MirrorConnector
             schema.defineObjectClass(oc.build());
         }
         return schema.build();
+    }
+
+    private static void subtype(AttributeInfoBuilder attribute, Class<?> type, MatchingRule rule) {
+        if (rule != null && type == String.class) {
+            attribute.setSubtype(rule.connIdSubtype);
+        }
     }
 
     @Override
@@ -268,8 +279,9 @@ public class MirrorConnector
                 if (definition != null && definition.storeExpression != null) {
                     store(c, definition, object, delta);
                 } else {
-                    apply(object.attributes, delta,
-                            resource.caseInsensitiveNames() && resource.holdsNames(c, delta.getName()), definition);
+                    boolean ignoreCase = resource.caseInsensitiveNames() && resource.holdsNames(c, delta.getName())
+                            || definition != null && MatchingRule.ignoresCase(definition.matchingRule);
+                    apply(object.attributes, delta, ignoreCase, definition);
                 }
             }
         }
@@ -292,7 +304,7 @@ public class MirrorConnector
     @Override
     public void executeQuery(ObjectClass objectClass, Filter query, ResultsHandler handler, OperationOptions options) {
         MirrorClass c = resource.byConnIdName(objectClass.getObjectClassValue());
-        Set<String> names = resource.caseInsensitiveNames() ? names(c) : Set.of();
+        Set<String> names = ignoringCase(c);
         Filter filter = query == null ? null : lowerCase(query, names);
         for (MirrorObject object : resource.list(c)) {
             ConnectorObject connectorObject = toConnectorObject(resource, c, object, options);
@@ -396,22 +408,31 @@ public class MirrorConnector
                 : List.of(attributesToGet).contains(OperationalAttributes.PASSWORD_NAME);
     }
 
-    /** The attributes whose values are names of the class (empty if names are case sensitive). */
-    private Set<String> names(MirrorClass c) {
+    /**
+     * The attributes of the class whose values compare regardless of case: by their matching rule, and those holding
+     * names if the resource says names do.
+     */
+    private Set<String> ignoringCase(MirrorClass c) {
         Set<String> names = new HashSet<>();
-        names.add(Name.NAME);
-        if (!c.generatedUid()) {
+        if (resource.namesIgnoreCase(c)) {
+            names.add(Name.NAME);
+            if (!c.generatedUid()) {
+                names.add(Uid.NAME);
+            }
+        }
+        if (MatchingRule.ignoresCase(c.uidRule)) {
             names.add(Uid.NAME);
         }
-        for (String attribute : c.attributes.keySet()) {
-            if (resource.holdsNames(c, attribute)) {
-                names.add(attribute);
+        for (MirrorAttribute a : c.attributes.values()) {
+            if (MatchingRule.ignoresCase(a.matchingRule)
+                    || resource.caseInsensitiveNames() && resource.holdsNames(c, a.name)) {
+                names.add(a.name);
             }
         }
         return names;
     }
 
-    /** The filter with the values of the name attributes in lower case. */
+    /** The filter with the values of the attributes {@code names} in lower case. */
     private static Filter lowerCase(Filter filter, Set<String> names) {
         if (names.isEmpty()) {
             return filter;
@@ -445,7 +466,7 @@ public class MirrorConnector
         return filter;
     }
 
-    /** The object with the values of the name attributes in lower case. */
+    /** The object with the values of the attributes {@code names} in lower case. */
     private static ConnectorObject lowerCase(ConnectorObject object, Set<String> names) {
         if (names.isEmpty()) {
             return object;

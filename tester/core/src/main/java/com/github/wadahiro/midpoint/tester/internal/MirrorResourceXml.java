@@ -29,6 +29,7 @@ import org.w3c.dom.Node;
 
 import com.github.wadahiro.midpoint.tester.ResourceOptions;
 import com.github.wadahiro.midpoint.tester.mirror.MirrorAttribute;
+import com.github.wadahiro.midpoint.tester.mirror.MatchingRule;
 import com.github.wadahiro.midpoint.tester.mirror.MirrorClass;
 import com.github.wadahiro.midpoint.tester.mirror.MirrorLink;
 
@@ -310,7 +311,7 @@ final class MirrorResourceXml {
             }
         }
         List<MirrorClass> classes = schema != null
-                ? fromStoredSchema(schema, options, activation, password)
+                ? fromStoredSchema(schema, options, activation, password, warnings)
                 : fromSchemaHandling(objectTypes, accountClasses, otherClasses, associations, options, activation,
                         password, simulated);
         Element nameElement = child(effective, "name");
@@ -511,7 +512,7 @@ final class MirrorResourceXml {
     // ---- with a stored schema ---------------------------------------------------------------------------------
 
     private static List<MirrorClass> fromStoredSchema(Element schema, ResourceOptions options, boolean activation,
-            boolean password) {
+            boolean password, List<String> warnings) {
         List<Element> types = new ArrayList<>();
         for (Element complexType : descendants(schema, "complexType")) {
             if (NS_XSD.equals(complexType.getNamespaceURI()) && !complexType.getAttribute("name").isEmpty()) {
@@ -521,22 +522,35 @@ final class MirrorResourceXml {
         boolean legacy = types.stream().map(t -> t.getAttribute("name")).anyMatch(MirrorResourceXml::isLegacyName);
         List<MirrorClass> classes = new ArrayList<>();
         for (Element type : types) {
-            classes.add(storedClass(type, legacy, options, activation, password));
+            classes.add(storedClass(type, legacy, options, activation, password, warnings));
         }
         return classes;
     }
 
     private static MirrorClass storedClass(Element type, boolean legacy, ResourceOptions options, boolean activation,
-            boolean password) {
+            boolean password, List<String> warnings) {
         String midPointName = type.getAttribute("name");
         String naming = null;
         String uid = null;
         Map<String, MirrorAttribute> attributes = new LinkedHashMap<>();
+        // by element name, the identifiers' included; ConnId's own name and uid by what their reference says
+        Map<String, MatchingRule> rules = new LinkedHashMap<>();
+        MatchingRule connIdNameRule = null;
+        MatchingRule connIdUidRule = null;
         for (Element element : descendants(type, "element")) {
             String name = element.getAttribute("name");
-            if (!NS_XSD.equals(element.getNamespaceURI()) || name.isEmpty()) {
-                continue;   // e.g. <xsd:element ref="icfs:name"/>: ConnId's own attribute, shown as icfs:name
+            if (!NS_XSD.equals(element.getNamespaceURI())) {
+                continue;
             }
+            MatchingRule rule = matchingRule(element, midPointName, warnings);
+            if (name.isEmpty()) {
+                // e.g. <xsd:element ref="icfs:name"/>: ConnId's own attribute, shown as icfs:name
+                String ref = element.getAttribute("ref");
+                connIdNameRule = ref.endsWith(":name") ? rule : connIdNameRule;
+                connIdUidRule = ref.endsWith(":uid") ? rule : connIdUidRule;
+                continue;
+            }
+            rules.put(name, rule);
             String framework = text(element, "frameworkAttributeName");
             if ("__NAME__".equals(framework)) {
                 naming = name;
@@ -551,7 +565,7 @@ final class MirrorResourceXml {
                         isMulti(element.getAttribute("maxOccurs")),
                         access.isEmpty() || access.contains("read"),
                         access.isEmpty() || access.contains("create"),
-                        access.isEmpty() || access.contains("update")));
+                        access.isEmpty() || access.contains("update")).withMatchingRule(rule));
             }
         }
         if (naming == null) {
@@ -568,8 +582,25 @@ final class MirrorResourceXml {
         }
         attributes.remove(naming);
         attributes.remove(uid);
+        MatchingRule nameRule = naming != null ? rules.get(naming) : connIdNameRule;
+        MatchingRule uidRule = uid != null ? rules.get(uid) : connIdUidRule;
         return new MirrorClass(midPointName, connIdName(midPointName, legacy), naming, uid, activation, password,
-                attributes);
+                attributes).withIdentifierRules(nameRule, uidRule);
+    }
+
+    /** The element's {@code a:matchingRule}, or null. */
+    private static MatchingRule matchingRule(Element element, String objectClass, List<String> warnings) {
+        String value = text(element, "matchingRule");
+        if (value == null) {
+            return null;
+        }
+        String local = value.substring(value.indexOf(':') + 1).trim();
+        MatchingRule rule = MatchingRule.ofSchemaName(local);
+        if (rule == null) {
+            warnings.add("the matching rule " + local + " in the stored schema of ri:" + objectClass + " is one no"
+                    + " connector can declare: the mirror compares the values as they are");
+        }
+        return rule;
     }
 
     /** Local name of a class annotation that refers to a {@code ri:} attribute, or null. */

@@ -19,14 +19,17 @@ public final class MirrorAttribute {
      * {@code ResourceOptions.store}), or null.
      */
     public final String storeExpression;
+    /** Or null: values compare as they are. */
+    public final MatchingRule matchingRule;
 
     public MirrorAttribute(String name, Class<?> type, boolean multiValued, boolean readable, boolean creatable,
             boolean updatable) {
-        this(name, type, multiValued, readable, creatable, updatable, null, null);
+        this(name, type, multiValued, readable, creatable, updatable, null, null, null);
     }
 
     private MirrorAttribute(String name, Class<?> type, boolean multiValued, boolean readable, boolean creatable,
-            boolean updatable, String keySeparator, String storeExpression) {
+            boolean updatable, String keySeparator, String storeExpression, MatchingRule matchingRule) {
+        this.matchingRule = matchingRule;
         this.keySeparator = keySeparator;
         this.storeExpression = storeExpression;
         this.name = name;
@@ -39,12 +42,17 @@ public final class MirrorAttribute {
 
     /** This attribute, multi-valued, with one value per key (see {@link #keySeparator}). */
     public MirrorAttribute withKeySeparator(String separator) {
-        return new MirrorAttribute(name, type, true, readable, creatable, updatable, separator, null);
+        return new MirrorAttribute(name, type, true, readable, creatable, updatable, separator, null, matchingRule);
     }
 
     /** This attribute, multi-valued, whose kept values the expression makes (see {@link #storeExpression}). */
     public MirrorAttribute withStoreExpression(String expression) {
-        return new MirrorAttribute(name, type, true, readable, creatable, updatable, null, expression);
+        return new MirrorAttribute(name, type, true, readable, creatable, updatable, null, expression, matchingRule);
+    }
+
+    public MirrorAttribute withMatchingRule(MatchingRule rule) {
+        return new MirrorAttribute(name, type, multiValued, readable, creatable, updatable, keySeparator,
+                storeExpression, rule);
     }
 
     /** The key of the value, or null if the attribute has no keys or the value no separator. */

@@ -1,0 +1,9 @@
+# Groups searched by DN, on the in-memory LDAP server (GroupSearchByDnLdapScenarioTest).
+config:
+  dirs: [objects]
+  properties: { ldapBase: "dc=example,dc=com", mailDomain: example.com }
+  overlays:
+    # 4.11: the system configuration of a deployment that scripts in Groovy, as upgraded (../groovy-4.11)
+    "4.11": { dirs: [../groovy-4.11] }
+targets:
+  LDAP: { connector: ldap, initialData: directory.ldif }

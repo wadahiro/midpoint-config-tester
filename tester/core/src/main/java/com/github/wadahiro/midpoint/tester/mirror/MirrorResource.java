@@ -219,12 +219,17 @@ public final class MirrorResource {
         if (!c.generatedUid()) {
             return findByName(c, uid);
         }
-        return objects.get(c.connIdName).get(uid);
+        MirrorObject exact = objects.get(c.connIdName).get(uid);
+        if (exact != null || !MatchingRule.ignoresCase(c.uidRule)) {
+            return exact;
+        }
+        return objects.get(c.connIdName).values().stream().filter(o -> o.uid.equalsIgnoreCase(uid)).findFirst()
+                .orElse(null);
     }
 
     public synchronized MirrorObject findByName(MirrorClass c, String name) {
         for (MirrorObject o : objects.get(c.connIdName).values()) {
-            if (sameName(o.name, name)) {
+            if (sameName(c, o.name, name)) {
                 return o;
             }
         }
@@ -418,15 +423,25 @@ public final class MirrorResource {
         return changes;
     }
 
-    /** Whether two names are the same name. */
-    public synchronized boolean sameName(String a, Object b) {
-        return caseInsensitiveNames ? a.equalsIgnoreCase(String.valueOf(b)) : a.equals(String.valueOf(b));
+    /** Whether the names of the class's objects match regardless of case. */
+    public synchronized boolean namesIgnoreCase(MirrorClass c) {
+        return caseInsensitiveNames || MatchingRule.ignoresCase(c.nameRule);
+    }
+
+    /** Whether two names of objects of the class are the same name. */
+    public synchronized boolean sameName(MirrorClass c, String a, Object b) {
+        return namesIgnoreCase(c) ? a.equalsIgnoreCase(String.valueOf(b)) : a.equals(String.valueOf(b));
     }
 
     /** Whether a value of the link's holder attribute is the reference. */
     private boolean refersTo(MirrorLink link, String reference, Object value) {
         boolean byName = !link.byUid || !classes.get(link.valueClass).generatedUid();
-        return byName ? sameName(reference, value) : reference.equals(String.valueOf(value));
+        MirrorClass target = classes.get(link.valueClass);
+        if (byName) {
+            return sameName(target, reference, value);
+        }
+        return MatchingRule.ignoresCase(target.uidRule) ? reference.equalsIgnoreCase(String.valueOf(value))
+                : reference.equals(String.valueOf(value));
     }
 
     /** The links kept valid when objects of the class are renamed or deleted. */
