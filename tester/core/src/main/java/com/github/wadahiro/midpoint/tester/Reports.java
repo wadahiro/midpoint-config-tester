@@ -72,13 +72,15 @@ public interface Reports {
         private final String message;
         private final List<ObjectType> created;
         private final List<ObjectType> modified;
+        private final List<String> errors;
 
         public Import(Run run, String taskOid, OperationResultStatusType status, String message,
-                List<ObjectType> created, List<ObjectType> modified) {
+                List<String> errors, List<ObjectType> created, List<ObjectType> modified) {
             this.run = run;
             this.taskOid = taskOid;
             this.status = status;
             this.message = message;
+            this.errors = List.copyOf(errors);
             this.created = List.copyOf(created);
             this.modified = List.copyOf(modified);
         }
@@ -100,6 +102,16 @@ public interface Reports {
         /** The task result's message (what failed), or null. */
         public String message() {
             return message;
+        }
+
+        /**
+         * What failed, row by row, in the order midPoint processed them: the messages of each failed row's result.
+         * midPoint records no row number, so a test that must tell rows apart needs the script's messages to. midPoint
+         * summarizes the results of many rows: by default only the first ten failed rows have an entry. Empty when no
+         * row failed.
+         */
+        public List<String> errors() {
+            return errors;
         }
 
         /** Focus objects (users, roles, orgs, services...) the import added, as stored after it. */

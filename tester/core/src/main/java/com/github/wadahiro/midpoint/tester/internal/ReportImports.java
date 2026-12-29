@@ -85,8 +85,7 @@ final class ReportImports {
             return result.getMessage();
         }
         for (OperationResultType partial : result.getPartialResults()) {
-            if (partial.getStatus() == OperationResultStatusType.FATAL_ERROR
-                    || partial.getStatus() == OperationResultStatusType.PARTIAL_ERROR) {
+            if (failed(partial)) {
                 String message = firstMessage(partial);
                 if (message != null) {
                     return message;
@@ -94,6 +93,46 @@ final class ReportImports {
             }
         }
         return null;
+    }
+
+    /**
+     * One entry for each failed item of the import task: the messages of the failed results of its processing, without
+     * those another of them contains. midPoint gives each item a result of the gatekeeper's operation.
+     */
+    static List<String> rowErrors(OperationResultType result) {
+        List<String> out = new ArrayList<>();
+        if (result == null) {
+            return out;
+        }
+        if (result.getOperation() != null && result.getOperation().endsWith(".ItemProcessingGatekeeper.process")) {
+            // midPoint's note of the results it summarized ("20 record(s) were hidden...") is no row
+            boolean note = result.getHiddenRecordsCount() != null && result.getHiddenRecordsCount() > 0;
+            if (failed(result) && !note) {
+                List<String> messages = new ArrayList<>();
+                failedMessages(result, messages);
+                if (!messages.isEmpty()) {
+                    out.add(String.join("; ", messages));
+                }
+            }
+            return out;
+        }
+        result.getPartialResults().forEach(partial -> out.addAll(rowErrors(partial)));
+        return out;
+    }
+
+    private static void failedMessages(OperationResultType result, List<String> out) {
+        String message = result.getMessage();
+        if (failed(result) && message != null && !message.isEmpty()
+                && out.stream().noneMatch(m -> m.contains(message))) {
+            out.removeIf(message::contains);
+            out.add(message);
+        }
+        result.getPartialResults().forEach(partial -> failedMessages(partial, out));
+    }
+
+    private static boolean failed(OperationResultType result) {
+        return result.getStatus() == OperationResultStatusType.FATAL_ERROR
+                || result.getStatus() == OperationResultStatusType.PARTIAL_ERROR;
     }
 
     /** The version of every focus object, by OID. */
@@ -135,6 +174,6 @@ final class ReportImports {
             }
             return null;
         });
-        return new Reports.Import(run, run.oid(), status, message, created, modified);
+        return new Reports.Import(run, run.oid(), status, message, rowErrors(task.getResult()), created, modified);
     }
 }

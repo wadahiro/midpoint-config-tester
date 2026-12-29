@@ -21,7 +21,7 @@ class FocusScenarioTest {
     @Test
     void aRoleIsAFocus(MidPointConfigTester t) {
         t.role("Auditor").recompute();                                 // 4.0 imports the roles raw: no activation yet
-        t.role("Auditor").exists().hasItem("name", "Auditor").isEnabled();
+        t.role("Auditor").exists().hasItem("name", "Auditor").hasNoItem("description").isEnabled();
         t.role(Roles.AUDITOR).exists();
         assertThat(t.role("Auditor").asObject().getName().getOrig()).isEqualTo("Auditor");
         assertThatThrownBy(() -> t.role("Nobody").exists())

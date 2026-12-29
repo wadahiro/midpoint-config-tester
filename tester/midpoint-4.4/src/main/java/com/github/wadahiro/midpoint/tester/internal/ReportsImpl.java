@@ -111,6 +111,7 @@ final class ReportsImpl implements Reports {
             return reportData.asPrismObject();
         });
         Map<String, String> before = ReportImports.versions(mp);
+        // rows that fail can make the call's own result a partial error: the task's outcome decides, not the call's
         Run run = mp.runAs(username, "import report " + name, (task, result) -> {
             String taskName = TesterTasks.name("Import task for " + name);
             Task importTask = mp.harness.createTask(taskName);
@@ -121,7 +122,11 @@ final class ReportsImpl implements Reports {
             }
             mp.bean(ReportManager.class).importReport(bean.asPrismObject(), data, importTask, result);
             return new MidPointImpl.Outcome(importTask.getOid(), null);
-        });
+        }, false);
+        if (run.failure() != null) {
+            throw new OperationFailed("import report " + name + " failed: " + run.failure().getMessage(), run,
+                    run.failure());
+        }
         return ReportImports.outcome(mp, run, report, before);
     }
 

@@ -1739,6 +1739,12 @@ final class MidPointImpl implements MidPoint {
         return "";
     }
 
+    @Override
+    public ResourceType expandedResource(String oid) {
+        return query("resource " + oid, (task, result) -> harness.bean(ProvisioningService.class)
+                .getObject(ResourceType.class, oid, null, task, result)).asObjectable();
+    }
+
     <O extends ObjectType> O existing(Class<O> type, String nameOrOid) {
         O object = find(type, nameOrOid);
         if (object == null) {

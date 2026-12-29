@@ -3,6 +3,8 @@ package com.github.wadahiro.midpoint.configtester;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -36,5 +38,31 @@ class ReportImportScenarioTest {
 
         assertThat(in.status()).isEqualTo(OperationResultStatusType.SUCCESS);
         t.user("jdoe").hasItem("description", "imported by ann");
+    }
+
+    @Test
+    void eachOfTheFirstTenFailedRowsHasItsError(MidPointConfigTester t) {
+        assumeFalse("4.0".equals(t.midpoint().line()), "midPoint 4.0 has no report import");
+        List<String> lines = new ArrayList<>(List.of("\"name\"", "\"jdoe\""));
+        for (int i = 0; i < 30; i++) {
+            lines.add("\"nobody" + i + "\"");
+        }
+
+        var in = t.midpoint().reports().importFrom("import-descriptions", lines);
+
+        assertThat(in.status()).isEqualTo(OperationResultStatusType.PARTIAL_ERROR);
+        assertThat(in.errors()).hasSize(10).allSatisfy(e -> assertThat(e).contains("Cannot get property 'oid'"));
+    }
+
+    @Test
+    void aRowFailingAfterManyThatSucceedHasItsError(MidPointConfigTester t) {
+        assumeFalse("4.0".equals(t.midpoint().line()), "midPoint 4.0 has no report import");
+        List<String> lines = new ArrayList<>(List.of("\"name\""));
+        lines.addAll(Collections.nCopies(20, "\"jdoe\""));
+        lines.add("\"nobody\"");
+
+        var in = t.midpoint().reports().importFrom("import-descriptions", lines);
+
+        assertThat(in.errors()).singleElement().asString().contains("Cannot get property 'oid'");
     }
 }

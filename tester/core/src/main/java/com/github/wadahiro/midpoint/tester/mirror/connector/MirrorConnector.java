@@ -210,7 +210,11 @@ public class MirrorConnector
             }
         }
         if (object.name == null) {
-            throw new InvalidAttributeValueException("__NAME__ is required");
+            String naming = c.namingAttribute != null ? "ri:" + c.namingAttribute : "icfs:name";
+            throw new InvalidAttributeValueException("__NAME__ is required: cannot create a ri:" + c.midPointName
+                    + " on resource " + resource.name() + " without a value of its naming attribute " + naming
+                    + " (check the mappings that give it, or the manifest's namingAttribute: { " + c.midPointName
+                    + ": <attribute> })");
         }
         for (MirrorAttribute a : c.attributes.values()) {
             if (a.storeExpression != null && object.attributes.containsKey(a.name)) {

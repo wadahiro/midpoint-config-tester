@@ -1,5 +1,6 @@
 package com.github.wadahiro.midpoint.tester.internal;
 
+import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
@@ -11,6 +12,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 import org.yaml.snakeyaml.Yaml;
 
@@ -65,12 +67,15 @@ public final class Manifest {
         public final String connector;
         /** The file the target system starts with (a CSV file, an LDIF), or null. */
         public final Path initialData;
+        /** The files whose header lines {@code attributes} takes names from. */
+        public final List<Path> headerFiles;
         public final ResourceOptions options;
 
-        Target(String resource, String connector, Path initialData, ResourceOptions options) {
+        Target(String resource, String connector, Path initialData, List<Path> headerFiles, ResourceOptions options) {
             this.resource = resource;
             this.connector = connector;
             this.initialData = initialData;
+            this.headerFiles = List.copyOf(headerFiles);
             this.options = options;
         }
     }
@@ -486,10 +491,26 @@ public final class Manifest {
         if (bool(spec.get("caseInsensitiveNames"), where + ".caseInsensitiveNames", false)) {
             options = options.caseInsensitiveNames();
         }
+        List<Path> headerFiles = new ArrayList<>();
         if (spec.get("attributes") != null) {
-            // { user: [category, ...] }: attributes of the mirror's classes that schemaHandling does not name
+            // { user: [category, ...] }, or { user: { header: users.csv } }: attributes of the mirror's classes that
+            // schemaHandling does not name
             for (Map.Entry<String, Object> e : map(spec.get("attributes"), where + ".attributes").entrySet()) {
-                for (Object attribute : list(e.getValue(), where + ".attributes." + e.getKey())) {
+                String at = where + ".attributes." + e.getKey();
+                List<?> names;
+                if (e.getValue() instanceof Map) {
+                    Map<String, Object> from = map(e.getValue(), at);
+                    check(from, at + ".", Set.of("header", "delimiter"));
+                    if (from.get("header") == null) {
+                        throw invalid(at + ": header (a file whose first line names the columns) is needed");
+                    }
+                    Path file = dir.resolve(from.get("header").toString()).normalize();
+                    names = headerColumns(file, from.get("delimiter"), at);
+                    headerFiles.add(file);
+                } else {
+                    names = list(e.getValue(), at);
+                }
+                for (Object attribute : names) {
                     options = options.attribute(e.getKey(), attribute.toString());
                 }
             }
@@ -541,7 +562,44 @@ public final class Manifest {
                         + " ldap (a mirror has no initial data yet)");
             }
         }
-        return new Target(resource, connector, initialData, options);
+        return new Target(resource, connector, initialData, headerFiles, options);
+    }
+
+    /**
+     * The column names of the first line of a delimited text file (UTF-8). Without a delimiter: tab, semicolon or comma,
+     * the first of them the line has.
+     */
+    private static List<String> headerColumns(Path file, Object delimiter, String where) {
+        if (!Files.isRegularFile(file)) {
+            throw invalid(where + ".header: no file " + file);
+        }
+        String line;
+        try (BufferedReader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
+            line = reader.readLine();
+        } catch (IOException e) {
+            throw invalid(where + ".header: cannot read " + file + " as UTF-8: " + e);
+        }
+        // a byte order mark, as spreadsheets write it
+        line = line == null ? "" : line.startsWith("\uFEFF") ? line.substring(1) : line;
+        if (line.isBlank()) {
+            throw invalid(where + ".header: the first line of " + file + " is empty");
+        }
+        if (delimiter != null && delimiter.toString().length() != 1) {
+            throw invalid(where + ".delimiter: one character, not '" + delimiter + "'");
+        }
+        String separator = delimiter != null ? delimiter.toString()
+                : line.contains("\t") ? "\t" : line.contains(";") ? ";" : ",";
+        List<String> out = new ArrayList<>();
+        for (String column : line.split(Pattern.quote(separator), -1)) {
+            String name = column.trim();
+            if (name.length() > 1 && name.startsWith("\"") && name.endsWith("\"")) {
+                name = name.substring(1, name.length() - 1);
+            }
+            if (!name.isEmpty()) {
+                out.add(name);
+            }
+        }
+        return out;
     }
 
     private List<Path> paths(Object value, String where) {

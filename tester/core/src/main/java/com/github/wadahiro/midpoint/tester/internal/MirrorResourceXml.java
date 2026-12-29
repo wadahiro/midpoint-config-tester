@@ -91,13 +91,16 @@ final class MirrorResourceXml {
     final SimulatedActivation simulatedActivation;
     /** What in the definition makes midPoint behave other than it says (for the load report and the test's log). */
     final List<String> warnings;
+    /** The resource's name, for messages. */
+    final String name;
 
-    private MirrorResourceXml(String oid, String xml, List<MirrorClass> classes, List<String> accountClasses,
-            List<String> otherClasses, List<MirrorLink> references, ResourceOptions options,
+    private MirrorResourceXml(String oid, String name, String xml, List<MirrorClass> classes,
+            List<String> accountClasses, List<String> otherClasses, List<MirrorLink> references, ResourceOptions options,
             SimulatedActivation simulatedActivation, List<String> warnings) {
         this.oid = oid;
         this.simulatedActivation = simulatedActivation;
         this.warnings = warnings;
+        this.name = name;
         this.xml = xml;
         this.classes = classes;
         this.accountClasses = accountClasses;
@@ -310,6 +313,15 @@ final class MirrorResourceXml {
                 ? fromStoredSchema(schema, options, activation, password)
                 : fromSchemaHandling(objectTypes, accountClasses, otherClasses, associations, options, activation,
                         password, simulated);
+        Element nameElement = child(effective, "name");
+        String resourceName = nameElement != null ? nameElement.getTextContent().trim() : oid;
+        if (schema == null) {
+            for (String problem : unnamedInSchemaHandling(objectTypes, classes, associations)) {
+                warnings.add("resource " + resourceName + ": " + problem + "; creating one fails with \"__NAME__ is"
+                        + " required\". A namingAttribute given without a class applies to every class: give it by"
+                        + " class, namingAttribute: { <object class>: <attribute>, ... }");
+            }
+        }
         for (ResourceOptions.StoredValues values : options.storedValues()) {
             if (values.keySeparator == null && values.expression == null) {
                 continue;
@@ -414,8 +426,8 @@ final class MirrorResourceXml {
         Node before = anchor != null ? Xml.nextElement(anchor) : Xml.firstElement(resource);
         resource.insertBefore(connectorRef, before);
         resource.insertBefore(configuration, before);
-        return new MirrorResourceXml(oid, Xml.serialize(doc), classes, accountClasses, otherClasses, references,
-                options, simulated, warnings);
+        return new MirrorResourceXml(oid, resourceName, Xml.serialize(doc), classes, accountClasses, otherClasses,
+                references, options, simulated, warnings);
     }
 
     /**
@@ -568,6 +580,38 @@ final class MirrorResourceXml {
         }
         QName name = Xml.qname(firstDescendant(type, annotation), value);
         return NS_RI.equals(name.getNamespaceURI()) ? name.getLocalPart() : null;
+    }
+
+    /**
+     * The classes midPoint writes (they have outbound mappings) of which schemaHandling never names the naming
+     * attribute. A class only read needs none to be named, so it is left alone.
+     */
+    private static List<String> unnamedInSchemaHandling(List<ObjectTypeInfo> objectTypes, List<MirrorClass> classes,
+            List<Association> associations) {
+        List<String> out = new ArrayList<>();
+        for (MirrorClass c : classes) {
+            QName naming = c.namingAttribute != null ? new QName(NS_RI, c.namingAttribute) : ICFS_NAME;
+            boolean written = false;
+            boolean named = associations.stream().anyMatch(a -> a.holderClass.equals(c.midPointName)
+                    && a.holderAttribute.equals(naming) || a.valueClass.equals(c.midPointName)
+                    && a.valueAttribute.equals(naming));
+            for (ObjectTypeInfo type : objectTypes) {
+                if (!c.midPointName.equals(type.objectClass)) {
+                    continue;
+                }
+                for (Element attribute : children(type.element, "attribute")) {
+                    Element ref = child(attribute, "ref");
+                    written |= child(attribute, "outbound") != null;
+                    named |= ref != null && naming.equals(Xml.qname(ref));
+                }
+            }
+            if (written && !named) {
+                out.add("schemaHandling of ri:" + c.midPointName + " never names "
+                        + (c.namingAttribute != null ? "ri:" + c.namingAttribute : "icfs:name")
+                        + ", its naming attribute");
+            }
+        }
+        return out;
     }
 
     // ---- without a stored schema ------------------------------------------------------------------------------

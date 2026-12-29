@@ -49,6 +49,23 @@ class ManifestTest {
     }
 
     @Test
+    void attributesNamedByTheHeaderLineOfAFile() throws IOException {
+        Files.writeString(dir.resolve("hr.tsv"), "\uFEFFempno\tfirst,name\t\"dept\"\n1\tJ\tSales\n");
+        Files.writeString(dir.resolve("crm.csv"), "login|mail\n");
+
+        Manifest m = read("config:\n  dirs: [objects]\ntargets:\n"
+                + "  HR: { attributes: { AccountObjectClass: { header: hr.tsv } } }\n"
+                + "  CRM: { attributes: { AccountObjectClass: { header: crm.csv, delimiter: \"|\" } } }\n");
+
+        assertThat(m.targets.get("HR").options.attributes()).extracting(a -> a[1])
+                .containsExactly("empno", "first,name", "dept");
+        assertThat(m.targets.get("CRM").options.attributes()).extracting(a -> a[1]).containsExactly("login", "mail");
+        assertThatThrownBy(() -> read("config:\n  dirs: [objects]\ntargets:\n"
+                + "  HR: { attributes: { AccountObjectClass: { header: missing.csv } } }\n"))
+                .hasMessageContaining("targets.HR.attributes.AccountObjectClass.header: no file");
+    }
+
+    @Test
     void anIdentifierTheTargetSystemIssues() throws IOException {
         Manifest m = read("config:\n  dirs: [objects]\ntargets:\n"
                 + "  Certs: { namingAttribute: certName, identifier: { attribute: certId, value: \"name + '/1'\" } }\n"

@@ -120,7 +120,7 @@ did not keep), or a spec breaks a rule of its structure (a missing precondition)
 ## Users, roles, orgs and services
 
 `t.user(nameOrOid)`, `t.role(...)`, `t.org(...)` and `t.service(...)` (or the generated `Users.X`, `Roles.X`, `Orgs.X`,
-`Services.X`) are focuses alike: `exists`, `hasItem`, `values`, `hasAssignment` (an assignment of a role, an org, a
+`Services.X`) are focuses alike: `exists`, `hasItem`, `hasNoItem` (the item is empty), `values`, `hasAssignment` (an assignment of a role, an org, a
 service or an archetype with the default relation, as `assign` makes it; another relation:
 `hasAssignment("IT", SchemaConstants.ORG_MANAGER)`), `isEnabled`, `asObject`, `why`, and the verbs `assign` (with a
 relation too: `assign("IT", SchemaConstants.ORG_MANAGER)`; with a validity, the assignment's `activation`:

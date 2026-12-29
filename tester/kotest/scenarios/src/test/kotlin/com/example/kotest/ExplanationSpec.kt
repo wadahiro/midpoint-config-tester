@@ -29,6 +29,8 @@ class ExplanationSpec : MidPointConfigSpec({
 
         precondition("John has his LDAP account") { t.target("LDAP").account(JOHN).value("ou") shouldBe "Sales" }
 
+        "he has no end date" { t.user("e1001").hasNoItem("activation/validTo") }
+
         "a failure on his LDAP account explains the ou" {
             val failure = shouldThrow<AssertionError> { t.target("LDAP").account(JOHN).value("ou") shouldBe "Marketing" }
             val explained = MidPointConfigTestLifecycle.explained(t, failure)

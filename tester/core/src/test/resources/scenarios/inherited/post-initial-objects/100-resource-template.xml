@@ -50,7 +50,17 @@
                 <outbound>
                     <source><path>fullName</path></source>
                 </outbound>
+                <inbound>
+                    <strength>weak</strength>
+                    <target><path>name</path></target>
+                </inbound>
             </attribute>
+            <synchronization>
+                <reaction>
+                    <situation>unmatched</situation>
+                    <actions><addFocus/></actions>
+                </reaction>
+            </synchronization>
         </objectType>
     </schemaHandling>
 </resource>

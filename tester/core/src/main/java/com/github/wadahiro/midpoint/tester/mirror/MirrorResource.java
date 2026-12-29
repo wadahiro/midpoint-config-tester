@@ -55,6 +55,8 @@ public final class MirrorResource {
         }
     }
 
+    private String name;
+
     public MirrorResource(String instanceId) {
         this.instanceId = instanceId;
     }
@@ -72,6 +74,15 @@ public final class MirrorResource {
         this.references = List.copyOf(references);
         this.referentialIntegrity = referentialIntegrity;
         this.caseInsensitiveNames = caseInsensitiveNames;
+    }
+
+    /** The resource's name, for messages; its instance id while the resource is not named. */
+    public synchronized String name() {
+        return name != null ? name : instanceId;
+    }
+
+    public synchronized void name(String name) {
+        this.name = name;
     }
 
     /** Whether the scripts midPoint runs on the resource fail, as a communication error would. */

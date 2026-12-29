@@ -14,6 +14,7 @@ import com.evolveum.midpoint.prism.delta.ObjectDelta;
 import com.evolveum.midpoint.prism.path.ItemPath;
 import com.evolveum.midpoint.xml.ns._public.common.common_3.FocusType;
 import com.evolveum.midpoint.xml.ns._public.common.common_3.ObjectType;
+import com.evolveum.midpoint.xml.ns._public.common.common_3.ResourceType;
 import com.evolveum.midpoint.xml.ns._public.common.common_3.ShadowType;
 import com.evolveum.midpoint.xml.ns._public.common.common_3.SynchronizationSituationType;
 import com.evolveum.midpoint.xml.ns._public.common.common_3.UserType;
@@ -337,6 +338,12 @@ public interface MidPoint {
 
     /** The object with this name or OID, or null. */
     <O extends ObjectType> O find(Class<O> type, String nameOrOid);
+
+    /**
+     * The resource as midPoint uses it: with what it inherits ({@code <super>}), which {@link #find} leaves out as the
+     * repository does.
+     */
+    ResourceType expandedResource(String oid);
 
     /** The user with this name, or null. */
     UserType user(String name);

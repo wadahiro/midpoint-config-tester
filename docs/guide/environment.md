@@ -73,7 +73,9 @@ class, computed from the holder's references when they are names or identifiers 
 the schema only. Without a stored schema the mirror has the attributes `schemaHandling` names; one that
 only a script reads (`basic.getAttributeValue(projection, "category")`) is added with
 `ResourceOptions.attribute("AccountObjectClass", "category")` (manifest:
-`attributes: { AccountObjectClass: [category] }`); one multi-valued on the real resource (a list of parameters)
+`attributes: { AccountObjectClass: [category] }`). Where scripts read many columns of a file, the manifest takes the
+names from its header line instead: `attributes: { AccountObjectClass: { header: initial-data/hr.tsv } }` (UTF-8;
+split by the first of tab, `;` and `,` that the line has, or by `delimiter: "|"`). An attribute multi-valued on the real resource (a list of parameters)
 that `schemaHandling` gives no `limitations/maxOccurs` is made so with
 `ResourceOptions.multiValued("Connection", "parameters")` (manifest: `multiValued: { Connection: [parameters] }`).
 A multi-valued attribute the target system keeps as a map of `key=value` values (an application's settings) is
@@ -101,7 +103,8 @@ returning the values to keep (what a target system does beyond storing them: one
 default added). An attribute has `keyedValues` or `store`, not both.
 Classes named by different attributes take one each:
 `ResourceOptions.namingAttribute("Group", "displayName")` (manifest: `namingAttribute: { User: userName, Group:
-displayName }`). An identifier the target system issues on create (an order or ticket
+displayName }`). A namingAttribute given without a class applies to every class; without a stored schema, the load
+warns about a class midPoint writes whose schemaHandling never names that attribute. An identifier the target system issues on create (an order or ticket
 number) is made by a Groovy expression of the created object's `name`, its other `attributes` (name -> list of
 values) and `now` (the tester's clock, an `Instant`): `ResourceOptions.identifier("ticketId", expression)`
 (manifest: `identifier: { attribute: ticketId, value: "name + '/' + now.toEpochMilli()" }`); without the expression a

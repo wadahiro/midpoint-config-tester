@@ -64,6 +64,7 @@ From section 5 of the skill (`SKILL.md`): sources, users, focuses, GUI actors, m
   - an object collection's list as a user sees it (a "my requests" page): `t.actor(user).collection(name)`
   - an object as a user sees it, the items they may not read removed: `t.actor(user).read(t.user(x))`
     `.hasItem(path, values...)` / `.hasNoItem(path)` / `.values(path)`
+    (`t.user(x)`, a role, org or service have the same three)
   - an approver's own work items (their "My work items", deputies included), decided as them:
     `t.actor(approver).workItems().forUser(x).single().approve()`; `t.workItems()` reads every work item as the
     administrator

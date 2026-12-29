@@ -86,8 +86,11 @@ A resource that inherits one through `<super>` has it (no entry of its own; not 
   identifiers. Do not commit the connector configuration.
 - **Otherwise** the mirror takes the attributes `schemaHandling` names, single-valued unless `maxOccurs` says so:
   - what names objects when `icfs:name` is not used: `namingAttribute: dn`, or by class
-    `namingAttribute: { User: userName, Group: displayName }`;
-  - attributes only scripts read (`basic.getAttributeValue(projection, "x")`): `attributes: { user: [x] }`;
+    `namingAttribute: { User: userName, Group: displayName }`. Without the class it applies to every class, groups
+    too: the load warns ("never names ri:x, its naming attribute"), and creating one fails with
+    `__NAME__ is required`;
+  - attributes only scripts read (`basic.getAttributeValue(projection, "x")`): `attributes: { user: [x] }`; all the
+    columns of a CSV or TSV source, from a file's header line: `attributes: { user: { header: <file> } }`;
   - DNs that match regardless of case: `caseInsensitiveNames: true`;
   - attributes multi-valued on the real system: `multiValued: { Profile: [settings] }` (an error like "Attempt
     to replace 2 values to a single-valued item" on a target attribute);
@@ -211,6 +214,8 @@ moved by one day, an outbound removed, a condition turned to `false`, a text of 
 | 3. run the spec | `mvn test -Dtest=<Spec>` | the tests named for that behaviour fail by an assertion of their own lines, and their container's `precondition: ...` test passes; a skipped test ("Not run: precondition ...") is not a detection |
 | 4. restore | `git checkout -- <file>`; `git status --short -- <config dirs>` | nothing |
 
+- **Count tests, not containers.** A surefire report that shows one failure for a broken container body is not a
+  detection: read the failed entry's name, which must be a test's own, not a container or `precondition: ...`.
 - **A failed precondition is no evidence.** When the break makes a container's body or its precondition fail (a
   reconcile ends in `PARTIAL_ERROR`, an account is not made), the tests after it are skipped, which is no failure of the tests' own assertions. Restore and
   break a line that leaves the prefix as it was and decides only what the test claims.

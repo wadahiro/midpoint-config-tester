@@ -44,6 +44,16 @@ class GeneratedUidTest {
     }
 
     @Test
+    void aCreateWithoutANameSaysWhichResourceAndObjectClass() {
+        MirrorConnector connector = connector("nameless", c -> c);
+        MirrorStore.getOrCreate("nameless").name("Directory");
+
+        assertThatThrownBy(() -> connector.create(ACCOUNT, Set.of(), null))
+                .hasMessageContaining("__NAME__ is required").hasMessageContaining("on resource Directory")
+                .hasMessageContaining("cannot create a ri:");
+    }
+
+    @Test
     void asTheExpressionMakesIt() {
         MirrorConnector connector = connector("issued-uid", c -> c.withGeneratedUid().withUidValue("'id-' + name"));
 

@@ -746,4 +746,30 @@ class MirrorResourceXmlTest {
     private static MirrorResourceXml transform(String xml, ResourceOptions options) {
         return MirrorResourceXml.transform(xml, "connector-oid", options);
     }
+
+    @Test
+    void aWrittenClassWhoseNamingAttributeNothingNamesIsWarnedAbout() {
+        MirrorResourceXml r = transform(HEAD
+                + "<schemaHandling>"
+                + "<objectType><kind>account</kind><objectClass>ri:user</objectClass>"
+                + "<attribute><ref>ri:uid</ref><outbound/></attribute></objectType>"
+                + "<objectType><kind>entitlement</kind><objectClass>ri:group</objectClass>"
+                + "<attribute><ref>ri:cn</ref><outbound/></attribute></objectType>"
+                + "</schemaHandling></resource>", ResourceOptions.defaults().namingAttribute("uid"));
+
+        assertThat(r.warnings).singleElement().asString().contains("resource R", "ri:group", "ri:uid", "by class");
+    }
+
+    @Test
+    void aClassOnlyReadNeedsNoNamingAttribute() {
+        MirrorResourceXml r = transform(HEAD
+                + "<schemaHandling>"
+                + "<objectType><kind>account</kind><objectClass>ri:user</objectClass>"
+                + "<attribute><ref>ri:uid</ref><outbound/></attribute></objectType>"
+                + "<objectType><kind>entitlement</kind><objectClass>ri:group</objectClass>"
+                + "<attribute><ref>ri:cn</ref><inbound/></attribute></objectType>"
+                + "</schemaHandling></resource>", ResourceOptions.defaults().namingAttribute("uid"));
+
+        assertThat(r.warnings).isEmpty();
+    }
 }

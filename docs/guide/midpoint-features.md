@@ -127,7 +127,10 @@ script's `actor` is the user and their authorizations apply. The lines are writt
 
 A failing row does not stop the import: `status()` is then `PARTIAL_ERROR`. The driver throws `OperationFailed` only
 when the task fails as a whole (e.g. a report whose direction is not `import`), unlike `export`, which throws on any
-status but success. `created()` and `modified()` are the focus objects the import added or changed. The CSV format is
+status but success. `message()` is the task's; `errors()` has one entry for each failed row, the messages of that row's
+result in the order midPoint processed the rows. midPoint records no row number, so a script whose failures a test must
+tell apart says which row it is in its message. midPoint summarizes the results of many rows: by default only the first
+ten failed rows have an entry. `created()` and `modified()` are the focus objects the import added or changed. The CSV format is
 the report's `fileFormat` (default: `;`, `"`, a header row).
 
 ## Activation and validity

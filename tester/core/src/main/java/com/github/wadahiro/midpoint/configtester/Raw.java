@@ -369,14 +369,27 @@ public final class Raw {
     }
 
     private Target target(String resource, NewShadow spec) {
-        ResourceType object = api().find(ResourceType.class, resourceOid(resource));
+        ResourceType object = api().expandedResource(resourceOid(resource));
         ResourceObjectTypeDefinitionType type = objectType(object, spec);
-        QName objectClass = type.getObjectClass();
+        QName objectClass = objectClass(type);
         if (objectClass == null) {
             throw new IllegalArgumentException("raw: the object type " + type.getKind() + "/" + type.getIntent()
                     + " of " + resource + " names no object class");
         }
         return new Target(api().target(resource), type, objectClass);
+    }
+
+    /**
+     * The object class the object type names, itself or in its delineation; read by path, as lines before 4.6 have no
+     * delineation.
+     */
+    private static QName objectClass(ResourceObjectTypeDefinitionType type) {
+        if (type.getObjectClass() != null) {
+            return type.getObjectClass();
+        }
+        PrismProperty<QName> delineated =
+                type.asPrismContainerValue().findProperty(ItemPath.create("delineation", "objectClass"));
+        return delineated != null ? delineated.getRealValue() : null;
     }
 
     /** The resource's object type of the kind (account by default) and intent (the kind's default one by default). */

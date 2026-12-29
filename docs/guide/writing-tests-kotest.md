@@ -104,6 +104,19 @@ kind of result are a separate test with its own assertions, as the empty departm
 }
 ```
 
+The first run of a deployed live synchronization task only fetches the token
+([Live synchronization](low-level-api.md#live-synchronization)): run it once before adding the rows it is to find.
+
+```kotlin
+"a row added later is synchronized" {
+    t.task("Live sync HR").run()          // the token only
+    t.source("HR").add("1003", mapOf("firstName" to "Eve", "lastName" to "Doe", "department" to "Sales",
+            "startDate" to "2020-04-01"))
+    t.task("Live sync HR").run()
+    t.user("e1003").exists()
+}
+```
+
 The answers of the HTTP stand-in ([Environment](environment.md#http-services)) are set with `t.httpServer()`
 as in Java: Kotlin's `mapOf` gives the headers, `HttpServer.reply` makes a reply of a sequence, and `count()` is a `Long`.
 

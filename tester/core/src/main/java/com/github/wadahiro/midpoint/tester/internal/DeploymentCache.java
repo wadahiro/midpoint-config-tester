@@ -215,6 +215,10 @@ final class DeploymentCache {
                 update(sha, "initial data " + target.resource);
                 sha.update(read(target.initialData));
             }
+            for (Path header : target.headerFiles) {
+                update(sha, "attribute header " + target.resource);
+                sha.update(read(header));
+            }
         }
         for (Map.Entry<String, Path> initial : manifest.initialFiles.entrySet()) {
             for (Path file : files(initial.getValue())) {

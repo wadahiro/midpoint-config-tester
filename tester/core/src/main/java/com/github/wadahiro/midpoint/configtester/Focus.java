@@ -106,6 +106,11 @@ public abstract class Focus<SELF extends Focus<SELF>> {
         return self();
     }
 
+    /** The item is empty, as {@link #hasItem(String, Object...)} with no values. */
+    public SELF hasNoItem(String path) {
+        return hasItem(path);
+    }
+
     /** The expected values as the item's type has them ({@link ItemReading#expected}). */
     private Object[] expected(String path, Object[] expected) {
         return ItemReading.expected(tester.deployment().api().prismContext(), type, path, expected);
@@ -148,6 +153,10 @@ public abstract class Focus<SELF extends Focus<SELF>> {
     /** {@link #hasItem(String, Object...)} by the generated item ({@code UserExtension.SITE}). */
     public SELF hasItem(ItemRef item, Object... expected) {
         return hasItem(item(item), expected);
+    }
+
+    public SELF hasNoItem(ItemRef item) {
+        return hasNoItem(item(item));
     }
 
     public List<String> values(ItemRef item) {
