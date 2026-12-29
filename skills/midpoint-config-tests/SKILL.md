@@ -63,6 +63,7 @@ preparation scripts for that.
 | Deployment does | Manifest |
 |---|---|
 | copies several directories into post-initial-objects | `config.dirs: [a, b]` (layered by relative path, imported by name order) |
+| flattens subdirectories as it copies them (`COPY config/*/ ...`, `cp config/*/* ...`) | list each subdirectory, `config.dirs: [config/resources, config/roles]` (a file keeps its path below the listed directory, so listing only `config` keeps the subdirectories and changes the import order). No wildcard: a subdirectory added later has to be added. Files beside them too (`COPY config/* ...`): `dirs: [config, config/resources, config/roles]` with `exclude: ["*/**"]`, which also leaves out deeper subdirectories of the listed ones. Do not copy the files to flatten them |
 | imports a directory after the deployment (by hand, a later job) | `config.then: [{ dirs: [c] }]` (each stage after the ones before it, in its own name order); `processing: full` when it is imported as the GUI import does (templates, provisioning; the post-initial import of 4.0 is raw) |
 | `sed`s tokens (`@HOST@`) or toggles comment blocks per environment | `config.replace: { "@HOST@": test-value, "<!--X-->": "" }` (texts as they are) |
 | `{{name}}` properties | `config.properties` |

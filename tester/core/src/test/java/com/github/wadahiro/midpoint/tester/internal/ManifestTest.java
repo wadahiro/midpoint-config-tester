@@ -70,6 +70,33 @@ class ManifestTest {
     }
 
     @Test
+    void subdirectoriesListedAsDirectoriesAreFlattenedAsADockerCopyOfThemDoes() throws IOException {
+        // COPY config/*/ /opt/midpoint/var/post-initial-objects/
+        for (String file : new String[] { "config/roles/200-role.xml", "config/resources/100-resource.xml",
+                "config/resources/nested/300-task.xml" }) {
+            Files.createDirectories(dir.resolve(file).getParent());
+            Files.writeString(dir.resolve(file), "<x/>");
+        }
+
+        Manifest m = read("config:\n  dirs: [config/resources, config/roles]\n");
+
+        assertThat(m.sources(null)).containsOnlyKeys("100-resource.xml", "200-role.xml", "nested/300-task.xml");
+    }
+
+    @Test
+    void theFilesBesideTheFlattenedSubdirectoriesAreListedWithTheirParentExcludingThem() throws IOException {
+        // COPY config/* /opt/midpoint/var/post-initial-objects/
+        for (String file : new String[] { "config/000-system.xml", "config/roles/200-role.xml" }) {
+            Files.createDirectories(dir.resolve(file).getParent());
+            Files.writeString(dir.resolve(file), "<x/>");
+        }
+
+        Manifest m = read("config:\n  dirs: [config, config/roles]\n  exclude: [\"*/**\"]\n");
+
+        assertThat(m.sources(null)).containsOnlyKeys("000-system.xml", "200-role.xml");
+    }
+
+    @Test
     void laterStagesOfTheConfiguration() throws IOException {
         Files.createDirectories(dir.resolve("manual"));
         Manifest m = read("config:\n  dirs: [objects]\n  then:\n    - dirs: [manual]\n    - dirs: [manual]\n"

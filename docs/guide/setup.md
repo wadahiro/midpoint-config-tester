@@ -107,6 +107,14 @@ mail: { redirect: true }                # midPoint's mail servers -> the tester'
 timeZone: Asia/Tokyo                    # optional: the server's, checked against tester.timeZone
 ```
 
+A file keeps its path below the directory of `config.dirs` it is in. For a build that flattens subdirectories (an
+image's `COPY config/*/ .../post-initial-objects/`), list each subdirectory, `dirs: [config/resources, config/roles]`:
+their files then lie side by side and are imported in one file name order, as deployed. A later directory's file
+replaces an earlier one of the same path, as the copy does. A subdirectory added later has to be added to the list.
+Files beside the subdirectories (`COPY config/* ...`): list their directory too and leave out what is below it,
+`dirs: [config, config/roles]` with `exclude: ["*/**"]` (which leaves out deeper subdirectories of the listed ones as
+well).
+
 A file that midPoint exports, `<object xsi:type="c:RoleType">`, is read as the `<role>` it is (resources moved to
 their stand-ins, typed names, expression places).
 
