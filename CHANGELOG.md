@@ -1,3 +1,11 @@
+## [0.29.3](https://github.com/wadahiro/midpoint-config-tester/compare/v0.29.2...v0.29.3) (2026-12-29)
+
+
+### Bug Fixes
+
+* **build:** use the pgmem fork so Intel Macs and repeated resets work ([c677402](https://github.com/wadahiro/midpoint-config-tester/commit/c6774021064a16b75f553bf91a282fb64fc2a3bc))
+* **core:** load resources that inherit their schema through <super> ([c76bc07](https://github.com/wadahiro/midpoint-config-tester/commit/c76bc078fe40c7a4a68412a81f563f5276a6e434))
+
 ## [0.29.2](https://github.com/wadahiro/midpoint-config-tester/compare/v0.29.1...v0.29.2) (2026-12-21)
 
 
