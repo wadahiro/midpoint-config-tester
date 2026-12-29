@@ -663,6 +663,34 @@ assertThat(form.canRead("emailAddress")).isTrue();
 - The execution phase is not asked on its own: a request or a change through the API goes through both
   phases, as in the GUI.
 
+## A mailed password link and the login form (4.8+)
+
+`t.openPasswordResetLink(link)`, `t.signIn(user, password)` and the post authentication page go through midPoint's
+security filter chain and its GUI, as a browser that has no login does. They need 4.8 or later.
+
+```kotlin
+val link = Regex("https://\\S+").find(t.mails().to("jdoe@example.com").single().body())!!.value
+t.openPasswordResetLink(link).newPassword("New.pass-12345").submit().saves()
+t.signIn("jdoe", "New.pass-12345").succeeds()
+t.signIn("jdoe", "Wrong.pass-12345").fails()
+t.signIn("jdoe", "New.pass-12345").postAuthentication()
+    .set("givenName", "John").set("familyName", "Doe").submit().saves()
+```
+
+- The link's path from `/auth/` on must be that of a sequence of the reset password channel
+  (`/auth/<urlSuffix>`). 4.8's `midpoint.createPasswordResetLink` writes `/confirm/reset`, which the deployment's
+  notifier rewrites; the tester does not rewrite it.
+- A link is followed once per `openPasswordResetLink`: midPoint removes the nonce as it authenticates, so opening the
+  same link again is refused (`.refused()`), even when nothing was saved. The page returned keeps its login, so another
+  password can be typed after one the policy refused.
+- The user needs what midPoint asks of them: `#resetPassword` from a role for the reset page, `#postAuthentication`
+  and the reading of the form (`FormType`) for the post authentication page, and a lifecycle state that does not disable
+  them (a `proposed` user needs `proposed` in the lifecycle state model).
+- On 4.9 and later a password the reset page refuses ends in the GUI's error page instead of the policy's messages
+  (`PageResetPassword` cannot render the result there), so assert `rejects()`, not a message.
+- `signIn(user, password, urlSuffix)` signs in at another sequence than `default`. A login in front of midPoint (a
+  proxy's header, SSO) is not this.
+
 ## Changes and deletions as a user
 
 A user's own change or deletion in the GUI goes through the model with the user logged in, request and execution

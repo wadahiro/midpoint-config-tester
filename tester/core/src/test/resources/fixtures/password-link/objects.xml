@@ -1,0 +1,141 @@
+<objects xmlns="http://midpoint.evolveum.com/xml/ns/public/common/common-3"
+         xmlns:t="http://prism.evolveum.com/xml/ns/public/types-3">
+    <valuePolicy oid="10000000-0000-0000-0000-0000000d0001">
+        <name>Nonce policy</name>
+        <stringPolicy>
+            <limitations>
+                <minLength>24</minLength>
+                <minUniqueChars>3</minUniqueChars>
+            </limitations>
+        </stringPolicy>
+    </valuePolicy>
+    <valuePolicy oid="10000000-0000-0000-0000-0000000d0004">
+        <name>Link password policy</name>
+        <stringPolicy>
+            <limitations>
+                <minLength>10</minLength>
+            </limitations>
+        </stringPolicy>
+    </valuePolicy>
+    <form oid="10000000-0000-0000-0000-0000000d0005">
+        <name>Profile form</name>
+        <formDefinition>
+            <formItems list="true">
+                <formField>
+                    <binding><path>givenName</path></binding>
+                </formField>
+                <formField>
+                    <binding><path>familyName</path></binding>
+                </formField>
+            </formItems>
+        </formDefinition>
+    </form>
+    <objectTemplate oid="10000000-0000-0000-0000-0000000d0006">
+        <name>Profile template</name>
+        <mapping>
+            <strength>strong</strength>
+            <source><path>givenName</path></source>
+            <source><path>familyName</path></source>
+            <source><path>lifecycleState</path></source>
+            <expression>
+                <script><code>lifecycleState == 'proposed' &amp;&amp; givenName != null &amp;&amp; familyName != null ? 'active' : lifecycleState</code></script>
+            </expression>
+            <target><path>lifecycleState</path></target>
+        </mapping>
+    </objectTemplate>
+    <role oid="10000000-0000-0000-0000-0000000d0007">
+        <name>Profile owner</name>
+        <authorization>
+            <!-- the reset password channel keeps only this one of the user's GUI authorizations -->
+            <action>http://midpoint.evolveum.com/xml/ns/public/security/authorization-ui-3#resetPassword</action>
+            <action>http://midpoint.evolveum.com/xml/ns/public/security/authorization-ui-3#postAuthentication</action>
+        </authorization>
+        <authorization>
+            <action>http://midpoint.evolveum.com/xml/ns/public/security/authorization-model-3#read</action>
+            <action>http://midpoint.evolveum.com/xml/ns/public/security/authorization-model-3#modify</action>
+            <object><special>self</special></object>
+        </authorization>
+        <!-- the post authentication page reads its form as the user -->
+        <authorization>
+            <action>http://midpoint.evolveum.com/xml/ns/public/security/authorization-model-3#read</action>
+            <object><type>FormType</type></object>
+        </authorization>
+    </role>
+    <securityPolicy oid="00000000-0000-0000-0000-000000000120">
+        <name>Default Security Policy</name>
+        <authentication>
+            <modules>
+                <loginForm>
+                    <identifier>loginForm</identifier>
+                </loginForm>
+                <mailNonce>
+                    <identifier>mailLink</identifier>
+                    <credentialName>mailNonce</credentialName>
+                </mailNonce>
+            </modules>
+            <sequence>
+                <identifier>gui-default</identifier>
+                <channel>
+                    <channelId>http://midpoint.evolveum.com/xml/ns/public/common/channels-3#user</channelId>
+                    <default>true</default>
+                    <urlSuffix>default</urlSuffix>
+                </channel>
+                <module>
+                    <identifier>loginForm</identifier>
+                    <necessity>sufficient</necessity>
+                </module>
+            </sequence>
+            <sequence>
+                <identifier>password-link</identifier>
+                <channel>
+                    <channelId>http://midpoint.evolveum.com/xml/ns/public/common/channels-3#resetPassword</channelId>
+                    <urlSuffix>resetPassword</urlSuffix>
+                </channel>
+                <module>
+                    <identifier>mailLink</identifier>
+                    <necessity>sufficient</necessity>
+                </module>
+            </sequence>
+        </authentication>
+        <flow>
+            <postAuthentication>
+                <name>profile</name>
+                <requiredLifecycleState>proposed</requiredLifecycleState>
+                <formRef oid="10000000-0000-0000-0000-0000000d0005" type="FormType"/>
+            </postAuthentication>
+        </flow>
+        <credentials>
+            <password>
+                <valuePolicyRef oid="10000000-0000-0000-0000-0000000d0004" type="ValuePolicyType"/>
+            </password>
+            <nonce>
+                <maxAge>PT24H</maxAge>
+                <valuePolicyRef oid="10000000-0000-0000-0000-0000000d0001" type="ValuePolicyType"/>
+                <name>mailNonce</name>
+            </nonce>
+        </credentials>
+    </securityPolicy>
+    <user oid="10000000-0000-0000-0000-0000000d0002">
+        <name>jdoe</name>
+        <assignment>
+            <targetRef oid="10000000-0000-0000-0000-0000000d0007" type="RoleType"/>
+        </assignment>
+        <credentials>
+            <nonce>
+                <value>
+                    <t:clearValue>link-token-0123456789abcdefgh</t:clearValue>
+                </value>
+            </nonce>
+        </credentials>
+    </user>
+    <user oid="10000000-0000-0000-0000-0000000d0008">
+        <name>noauthz</name>
+        <credentials>
+            <nonce>
+                <value>
+                    <t:clearValue>other-token-0123456789abcdefg</t:clearValue>
+                </value>
+            </nonce>
+        </credentials>
+    </user>
+</objects>

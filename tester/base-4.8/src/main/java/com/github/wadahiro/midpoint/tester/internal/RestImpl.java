@@ -1,5 +1,9 @@
 package com.github.wadahiro.midpoint.tester.internal;
 
+import java.net.URI;
+import com.evolveum.midpoint.authentication.api.AuthModule;
+import com.evolveum.midpoint.authentication.api.config.MidpointAuthentication;
+import com.evolveum.midpoint.authentication.api.config.ModuleAuthentication;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -15,6 +19,8 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.converter.HttpMessageConverter;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.security.web.csrf.CsrfToken;
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.mock.web.MockServletContext;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -103,6 +109,112 @@ final class RestImpl {
     void available() {
     }
 
+    /** A browser without a login opens a mailed link. */
+    BrowserLogin followLink(String link) {
+        // the scheme, the host and the context path are the web server's, not the filter chain's
+        int auth = link.indexOf("/auth/");
+        if (auth < 0) {
+            throw new AssertionError("Not a link of midPoint's authentication (no /auth/ in it): " + link
+                    + ". A sequence of the reset password channel is at /auth/<urlSuffix>; 4.8's"
+                    + " midpoint.createPasswordResetLink writes /confirm/reset, which a notifier rewrites");
+        }
+        // a URI: the link is encoded already, a String would be encoded again
+        URI uri = URI.create(link.substring(auth));
+        return browse(session -> send(MockMvcRequestBuilders.request(HttpMethod.GET, uri)
+                .servletPath(uri.getPath()), session).getResponse());
+    }
+
+    /** A browser opens the sequence's login page and posts its login form. */
+    BrowserLogin signIn(String user, String password, String urlSuffix) {
+        String base = "/auth/" + urlSuffix;
+        return browse(session -> {
+            MvcResult page = send(MockMvcRequestBuilders.request(HttpMethod.GET, URI.create(base + "/login"))
+                    .servletPath(base + "/login"), session);
+            String target = formModule(session, urlSuffix) + "/spring_security_login";
+            MockHttpServletRequestBuilder post = MockMvcRequestBuilders
+                    .request(HttpMethod.POST, URI.create(target))
+                    .servletPath(target)
+                    .param("username", user)
+                    .param("password", password);
+            CsrfToken csrf = (CsrfToken) page.getRequest().getAttribute(CsrfToken.class.getName());
+            if (csrf != null) {
+                post.param(csrf.getParameterName(), csrf.getToken());
+            }
+            return send(post, session).getResponse();
+        });
+    }
+
+    /** The path of the sequence's login form module, which the authentication the login page started knows. */
+    private static String formModule(MockHttpSession session, String urlSuffix) {
+        Object stored = session.getAttribute("SPRING_SECURITY_CONTEXT");
+        Object started = stored instanceof SecurityContext ? ((SecurityContext) stored).getAuthentication() : null;
+        List<String> modules = new ArrayList<>();
+        if (started instanceof MidpointAuthentication) {
+            for (AuthModule<?> module : ((MidpointAuthentication) started).getAuthModules()) {
+                ModuleAuthentication authentication = module.getBaseModuleAuthentication();
+                String type = authentication.getModuleTypeName();
+                if ("LoginForm".equalsIgnoreCase(type) || "Ldap".equalsIgnoreCase(type)) {
+                    return authentication.getPrefix().replaceAll("/+$", "");
+                }
+                modules.add(type);
+            }
+        }
+        throw new AssertionError("The authentication sequence of urlSuffix '" + urlSuffix + "' has no login form to"
+                + " sign in at (its modules: " + modules + ")");
+    }
+
+    /** The requests of one browser, its authentication read from its session. */
+    private interface Browsing {
+        MockHttpServletResponse run(MockHttpSession session) throws Exception;
+    }
+
+    private MvcResult send(MockHttpServletRequestBuilder request, MockHttpSession session) throws Exception {
+        SecurityContextHolder.clearContext();
+        return mvc().perform(request.session(session)).andReturn();
+    }
+
+    /** The status the chain answers the page with: 404 once it lets the request through (no Wicket behind it). */
+    private int status(String redirect, MockHttpSession session) {
+        SecurityContext context = SecurityContextHolder.getContext();
+        org.springframework.security.core.Authentication before = context.getAuthentication();
+        try {
+            URI uri = URI.create(redirect);
+            return send(MockMvcRequestBuilders.request(HttpMethod.GET, uri).servletPath(uri.getPath()), session)
+                    .getResponse().getStatus();
+        } catch (Exception e) {
+            throw new IllegalStateException("midPoint failed answering " + redirect, e);
+        } finally {
+            SecurityContextHolder.setContext(context);
+            context.setAuthentication(before);
+        }
+    }
+
+    private BrowserLogin browse(Browsing browsing) {
+        MockHttpSession session = new MockHttpSession();
+        SecurityContext context = SecurityContextHolder.getContext();
+        org.springframework.security.core.Authentication before = context.getAuthentication();
+        MockHttpServletResponse response;
+        try {
+            response = browsing.run(session);
+        } catch (Exception e) {
+            throw new IllegalStateException("midPoint failed answering the login", e);
+        } finally {
+            SecurityContextHolder.setContext(context);
+            context.setAuthentication(before);
+        }
+        Object stored = session.getAttribute("SPRING_SECURITY_CONTEXT");
+        org.springframework.security.core.Authentication authentication =
+                stored instanceof SecurityContext ? ((SecurityContext) stored).getAuthentication() : null;
+        if (authentication != null && authentication.isAuthenticated()) {
+            String redirect = response.getRedirectedUrl();
+            return new BrowserLogin(authentication, redirect, null, redirect == null ? 0 : status(redirect, session));
+        }
+        Object failure = session.getAttribute("SPRING_SECURITY_LAST_EXCEPTION");
+        return new BrowserLogin(null, response.getRedirectedUrl(), failure instanceof Exception
+                ? ((Exception) failure).getMessage()
+                : "status " + response.getStatus() + ", redirect " + response.getRedirectedUrl(), 0);
+    }
+
     RestExchange perform(String method, String path, Map<String, List<String>> headers, String contentType,
             byte[] body) throws Exception {
         if (!path.startsWith("/")) {
@@ -163,6 +275,9 @@ final class RestImpl {
             web.register(WebConfig.class);
             web.scan("com.evolveum.midpoint.authentication");
             web.refresh();
+            // the pages' authorizations, which the application loads at its start: without them the filter chain denies
+            // every page
+            web.getBean(com.evolveum.midpoint.authentication.impl.authorization.DescriptorLoaderImpl.class).loadData();
             // RequestContextFilter first: the session and request scoped beans of the security configuration need a
             // current request
             mvc = MockMvcBuilders.webAppContextSetup(web)

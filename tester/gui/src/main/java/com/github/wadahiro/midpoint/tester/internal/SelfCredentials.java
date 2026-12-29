@@ -445,6 +445,17 @@ final class SelfCredentials {
         // every feedback message of the clicks and typing before (the session's and the components'): only the save's
         tester.clearFeedbackMessages();
         tester.executeAjaxEvent(button, "click");
+        // the reset password page, its password saved, drops the authentication and sends the browser to the login
+        // page: a new request there, but rendered within this one here, where it fails without an authentication
+        // (4.9 and later)
+        if (spec.link != null && org.springframework.security.core.context.SecurityContextHolder.getContext()
+                .getAuthentication() == null) {
+            List<FeedbackMessage> successes = tester.getFeedbackMessages(m -> m.getLevel() == FeedbackMessage.SUCCESS);
+            if (!successes.isEmpty()) {
+                successes.forEach(message -> add(GuiFormsImpl.textOf(message.getMessage())));
+                return true;
+            }
+        }
         String failed = GuiFormsImpl.errorPageOf(tester.getLastRenderedPage());
         if (failed != null) {
             messages.add("Saving opened the GUI's error page " + failed);

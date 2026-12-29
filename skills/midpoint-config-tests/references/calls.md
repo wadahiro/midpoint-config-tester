@@ -90,6 +90,10 @@ From section 5 of the skill (`SKILL.md`): sources, users, focuses, GUI actors, m
   - a client of midPoint's own REST API (4.8+): `t.rest().basic(user, password).get("/ws/rest/self")`, `.header(...)`,
     `.patch(path, json)`; `status()`, `body()`, `json()`, `effects()`; through midPoint's authentication and authorizations
     (the system configuration must reference a security policy), not `callAs`
+  - a mailed password reset or invitation link, and the login form (4.8+): `t.openPasswordResetLink(link)
+    .newPassword(p).submit().saves()` (`.refused()`; a link works once), `t.signIn(user, p).succeeds()` / `.fails()`,
+    `.postAuthentication().set(item, value).submit().saves()`
+    (`https://github.com/wadahiro/midpoint-config-tester/blob/main/docs/guide/gui-and-authorizations.md`)
   - a custom endpoint of the deployment (a server the tester cannot host): `t.midpoint().createBean(ServiceClass.class)`
     and `t.midpoint().invoke(label, (task, result) -> service.call(...))`; its protocol stays in the project
   - mails `t.mails()`, HTTP `t.httpRequests()` (answers: `t.httpServer().on(method, url).respond(status, body[, headers])`, or `.respondSequence(HttpServer.reply(429, null, Map.of("Retry-After", "1")), HttpServer.reply(200, json))`; `.count()` = requests received), a change that fails on demand `t.faults().failChangesOf(OrgType.class, name).fail()` (`.fired()`), what scripts log `t.logs().info().containing(...)`, the audit log

@@ -1,5 +1,8 @@
 package com.github.wadahiro.midpoint.tester.internal;
 
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.context.SecurityContextHolder;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -1145,12 +1148,149 @@ final class GuiFormsImpl implements GuiForms {
     }
 
     /**
+     * The page a password reset link opens: the link followed through midPoint's security filter chain, then
+     * {@code PageResetPassword} run with the authentication the link gave (not a login of the tester's: it carries
+     * the reset password channel's authorizations only).
+     */
+    private Credentials resetPassword(CredentialsSpec spec, boolean save) {
+        Class<? extends Page> pageClass = pageOf("com.evolveum.midpoint.gui.impl.page.forgotpassword.PageResetPassword",
+                "Opening a password reset link needs midPoint 4.8 or later");
+        if (spec.link.login == null) {
+            BrowserLogin followed = mp.rest().followLink(spec.link.link);
+            if (followed.authentication == null) {
+                throw new LinkRefused("midPoint does not accept the link " + spec.link.link + ": " + followed.failure);
+            }
+            if (followed.redirect == null || !followed.redirect.endsWith("/resetPassword")) {
+                throw new AssertionError("The link logged in but does not lead to the password reset page: midPoint"
+                        + " redirects to " + followed.redirect);
+            }
+            spec.link.login = followed;
+        }
+        BrowserLogin linked = spec.link.login;
+        allowed(linked, spec.user);
+        return asBrowser("password reset link of " + spec.user + (save ? ": save" : ""), linked, tester -> {
+            open(tester, pageClass);
+            return new SelfCredentials(tester,
+                    value -> value instanceof com.evolveum.midpoint.util.LocalizableMessage
+                            ? mp.bean(com.evolveum.midpoint.common.LocalizationService.class).translate(
+                                    (com.evolveum.midpoint.util.LocalizableMessage) value, GuiForms.locale())
+                            : String.valueOf(value)).drive(spec, save);
+        });
+    }
+
+    @Override
+    public SignedIn signIn(String user, String password, String urlSuffix) {
+        BrowserLogin login = mp.rest().signIn(user, password, urlSuffix);
+        return new SignedIn(login.authentication != null, login.redirect, login.failure);
+    }
+
+    @Override
+    public Registered postAuthentication(String user, String password, String urlSuffix, Map<String, Object> items) {
+        BrowserLogin login = mp.rest().signIn(user, password, urlSuffix);
+        if (login.authentication == null) {
+            throw new AssertionError(user + " cannot sign in: " + login.failure);
+        }
+        if (login.redirect == null || !login.redirect.endsWith("/self/postAuthentication")) {
+            throw new AssertionError("midPoint does not send " + user + " to the post authentication page after the"
+                    + " login, but to " + login.redirect);
+        }
+        MidPointApplication app = application(mp);
+        Class<? extends Page> pageClass = pageOf("com.evolveum.midpoint.web.page.self.PagePostAuthentication",
+                "The post authentication page needs midPoint 4.8 or later");
+        allowed(login, user);
+        return asBrowser("post authentication of " + user, login, tester -> {
+            open(tester, pageClass);
+            for (Map.Entry<String, Object> item : items.entrySet()) {
+                typeInto(tester, com.evolveum.midpoint.xml.ns._public.common.common_3.UserType.class, item.getKey(),
+                        item.getValue(), true);
+            }
+            Page page = tester.getLastRenderedPage();
+            Component button = GuiLine.descendant(page, "submitRegistration");
+            if (button == null || !button.isVisibleInHierarchy() || !button.isEnabledInHierarchy()) {
+                throw new AssertionError("The post authentication page shows no enabled button to submit");
+            }
+            solveCaptcha(tester, page);
+            // 4.9 and later, instead of the captcha: honeypots (the library's, and on 4.9 and 4.10 midPoint's own too),
+            // each wanting the empty field a script adds to what a person's browser sends
+            tester.getRequest().getPostParameters().setParameterValue("hpb-id", "");
+            tester.getRequest().getPostParameters().setParameterValue("hpField-tester", "");
+            tester.clearFeedbackMessages();
+            tester.executeAjaxEvent(button, "click");
+            List<String> messages = new ArrayList<>();
+            boolean errors = false;
+            for (FeedbackMessage message : tester.getFeedbackMessages(m -> true)) {
+                errors |= message.getLevel() >= FeedbackMessage.ERROR;
+                messages.add(text(message.getMessage()));
+            }
+            String failed = errorPage(tester.getLastRenderedPage());
+            if (failed != null) {
+                messages.add("Saving opened the GUI's error page " + failed);
+            }
+            boolean left = tester.getLastRenderedPage().getClass() != page.getClass();
+            return new Registered(!errors && failed == null && left, messages);
+        });
+    }
+
+    /**
+     * The text of the page's captcha typed into its field, as the user reads it from the picture; the page checks it.
+     */
+    private static void solveCaptcha(WicketTester tester, Page page) {
+        Component captcha = GuiLine.descendant(page, "captcha");
+        Object text = captcha == null || !captcha.isVisibleInHierarchy() ? null : call(captcha, "getRandomText");
+        if (text == null) {
+            return;
+        }
+        Component field = GuiLine.descendant((MarkupContainer) captcha, "text");
+        Form<?> form = field == null ? null : ((FormComponent<?>) field).getForm().getRootForm();
+        if (form == null) {
+            throw new AssertionError("The page's captcha has no field to type its text into");
+        }
+        tester.newFormTester(form.getPageRelativePath(), false).setValue(
+                field.getPageRelativePath().substring(form.getPageRelativePath().length() + 1), (String) text);
+    }
+
+    private static void allowed(BrowserLogin login, String user) {
+        if (login.pageStatus == 401 || login.pageStatus == 403) {
+            throw new AssertionError(user + " may not open " + login.redirect + ": midPoint answers "
+                    + login.pageStatus);
+        }
+    }
+
+    /** A WicketTester of its own, with the authentication the browser's login gave. */
+    private <T> T asBrowser(String what, BrowserLogin login, java.util.function.Function<WicketTester, T> action) {
+        MidPointApplication app = application(mp);
+        return mp.query(what, (task, result) -> {
+            SecurityContext context = SecurityContextHolder.getContext();
+            Authentication before = context.getAuthentication();
+            try {
+                SecurityContextHolder.getContext().setAuthentication(login.authentication);
+                WicketTester tester = new WicketTester(app, initializer.getServletContext(), false);
+                tester.getSession().setLocale(GuiForms.locale());
+                return action.apply(tester);
+            } finally {
+                SecurityContextHolder.getContext().setAuthentication(before);
+            }
+        });
+    }
+
+    private void open(WicketTester tester, Class<? extends Page> pageClass) {
+        tester.startPage(pageClass);
+        if (!pageClass.isInstance(tester.getLastRenderedPage())) {
+            throw new AssertionError("The GUI did not open " + pageClass.getSimpleName() + " but "
+                    + tester.getLastRenderedPage().getClass().getSimpleName() + messages(tester));
+        }
+    }
+
+    /**
      * The user's own credentials page ({@link GuiLine#selfCredentialsPage}) in a WicketTester of its own as the user,
      * its URL decided first as the security filter decides it, then driven as the user drives it
      * ({@link SelfCredentials}).
      */
     @Override
     public Credentials credentials(CredentialsSpec spec, boolean save) {
+        if (spec.link != null) {
+            return resetPassword(spec, save);
+        }
         MidPointApplication app = application(mp);
         Class<? extends Page> pageClass = LINE.selfCredentialsPage();
         com.evolveum.midpoint.common.LocalizationService localization =

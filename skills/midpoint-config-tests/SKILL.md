@@ -141,7 +141,7 @@ read `references/gui.md` (the call list).
   certification, notifications, what is provisioned to a target).
 - **B, unit**: one function, script, mapping or value policy with given inputs is enough (`t.midpoint().script(...)`).
 - **C, static**: compiles / parses (the tool's static checks with `classpath(...)`).
-- **D, manual/E2E**: GUI rendering and clicks, SSO and login flows, portals, the real external system's own behavior,
+- **D, manual/E2E**: GUI rendering and clicks, SSO and login flows (not midPoint's own login form and mailed password links, 4.8+), portals, the real external system's own behavior,
   infrastructure, performance.
 - **P, partial**: the midPoint part as A/B, the rest stays D. Say which is which.
 

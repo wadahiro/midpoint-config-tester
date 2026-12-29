@@ -1,0 +1,16 @@
+<user xmlns="http://midpoint.evolveum.com/xml/ns/public/common/common-3"
+      xmlns:t="http://prism.evolveum.com/xml/ns/public/types-3" oid="10000000-0000-0000-0000-0000000d0003">
+    <name>invited@example.com</name>
+    <lifecycleState>proposed</lifecycleState>
+    <emailAddress>invited@example.com</emailAddress>
+    <assignment>
+        <targetRef oid="10000000-0000-0000-0000-0000000d0007" type="RoleType"/>
+    </assignment>
+    <credentials>
+        <nonce>
+            <value>
+                <t:clearValue>invite-token-0123456789abcdefg</t:clearValue>
+            </value>
+        </nonce>
+    </credentials>
+</user>

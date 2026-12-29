@@ -334,9 +334,17 @@ public interface GuiForms {
         public final String newPassword;
         public final String repeatedPassword;
         public final Map<String, Boolean> selections;
+        /** The mailed link that opens the page, or null: the logged-in user's own credentials page. */
+        public final OpenedLink link;
 
         public CredentialsSpec(String user, String currentPassword, String newPassword, String repeatedPassword,
                 Map<String, Boolean> selections) {
+            this(user, currentPassword, newPassword, repeatedPassword, selections, null);
+        }
+
+        public CredentialsSpec(String user, String currentPassword, String newPassword, String repeatedPassword,
+                Map<String, Boolean> selections, OpenedLink link) {
+            this.link = link;
             this.user = user;
             this.currentPassword = currentPassword;
             this.newPassword = newPassword;
@@ -450,6 +458,34 @@ public interface GuiForms {
      * passwords typed in, then (save) its Save / Change password pressed.
      */
     Credentials credentials(CredentialsSpec spec, boolean save);
+
+    /** The login form of the sequence posted. */
+    SignedIn signIn(String user, String password, String urlSuffix);
+
+    /** The post authentication page after that login, the items typed, saved. */
+    Registered postAuthentication(String user, String password, String urlSuffix, Map<String, Object> items);
+
+    final class SignedIn {
+        public final boolean accepted;
+        public final String redirect;
+        public final String failure;
+
+        public SignedIn(boolean accepted, String redirect, String failure) {
+            this.accepted = accepted;
+            this.redirect = redirect;
+            this.failure = failure;
+        }
+    }
+
+    final class Registered {
+        public final boolean saved;
+        public final List<String> messages;
+
+        public Registered(boolean saved, List<String> messages) {
+            this.saved = saved;
+            this.messages = messages;
+        }
+    }
 
     /** The page opened, the items typed into, then the value into the item. */
     Field type(Spec spec, String item, Object value);

@@ -1,0 +1,36 @@
+<systemConfiguration oid="00000000-0000-0000-0000-000000000001"
+        xmlns="http://midpoint.evolveum.com/xml/ns/public/common/common-3">
+    <name>SystemConfiguration</name>
+    <globalSecurityPolicyRef oid="00000000-0000-0000-0000-000000000120" type="SecurityPolicyType"/>
+    <defaultObjectPolicyConfiguration>
+        <type>UserType</type>
+        <objectTemplateRef oid="10000000-0000-0000-0000-0000000d0006" type="ObjectTemplateType"/>
+        <!-- proposed defined as a state: without it the state disables the user, who then cannot use the link -->
+        <lifecycleStateModel>
+            <state><name>proposed</name></state>
+        </lifecycleStateModel>
+    </defaultObjectPolicyConfiguration>
+    <infrastructure>
+        <publicHttpUrlPattern>https://idm.example.com/midpoint</publicHttpUrlPattern>
+    </infrastructure>
+    <messageTransportConfiguration>
+        <mail>
+            <name>mail</name>
+            <server><host>smtp.example.com</host></server>
+            <defaultFrom>idm@example.com</defaultFrom>
+        </mail>
+    </messageTransportConfiguration>
+    <notificationConfiguration>
+        <handler>
+            <operation>add</operation>
+            <simpleUserNotifier>
+                <recipientExpression><script><code>requestee?.emailAddress</code></script></recipientExpression>
+                <subjectExpression><script><code>'Invitation'</code></script></subjectExpression>
+                <bodyExpression><script><code>'Set your password: ' + midpoint.createPasswordResetLink(requestee)
+                        .replace('/confirm/reset', '/auth/resetPassword')
+                        .replace('?user=' + requestee.name.orig, '?user=' + java.net.URLEncoder.encode(requestee.name.orig, 'UTF-8'))</code></script></bodyExpression>
+                <transport>mail</transport>
+            </simpleUserNotifier>
+        </handler>
+    </notificationConfiguration>
+</systemConfiguration>

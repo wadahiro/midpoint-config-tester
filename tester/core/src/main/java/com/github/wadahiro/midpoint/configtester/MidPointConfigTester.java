@@ -349,6 +349,28 @@ public final class MidPointConfigTester {
         return new Rest(this);
     }
 
+    /**
+     * The page the mailed password reset (or invitation) link opens, for one who is not logged in (midPoint 4.8+):
+     * {@code t.openPasswordResetLink(link).newPassword("New.12345").submit().saves()}, the link taken from the mail
+     * ({@code t.mails()}).
+     */
+    public ResetPasswordPage openPasswordResetLink(String link) {
+        return new ResetPasswordPage(this, link);
+    }
+
+    /** {@link #signIn(String, String, String)} at the sequence of URL suffix {@code default}. */
+    public SignIn signIn(String user, String password) {
+        return signIn(user, password, "default");
+    }
+
+    /**
+     * The user logs in at the login form of the authentication sequence with this {@code urlSuffix} (midPoint 4.8+):
+     * {@code t.signIn("jdoe", "New.12345").succeeds()}.
+     */
+    public SignIn signIn(String user, String password, String urlSuffix) {
+        return new SignIn(this, user, password, urlSuffix);
+    }
+
     /** The tester's SMTP server: makes it refuse mails ({@code t.mailServer().reject()}) for this test. */
     public MailServer mailServer() {
         return new MailServer(this);

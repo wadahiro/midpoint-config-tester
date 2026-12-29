@@ -15,6 +15,14 @@ final class RestImpl {
                 + " API through CXF, which the tester does not run");
     }
 
+    BrowserLogin followLink(String link) {
+        throw new UnsupportedOperationException("Opening a password reset link needs midPoint 4.8 or later");
+    }
+
+    BrowserLogin signIn(String user, String password, String urlSuffix) {
+        throw new UnsupportedOperationException("Signing in at the login form needs midPoint 4.8 or later");
+    }
+
     RestExchange perform(String method, String path, Map<String, List<String>> headers, String contentType,
             byte[] body) {
         available();
