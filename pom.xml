@@ -74,8 +74,10 @@
         <tester.dir>${maven.multiModuleProjectDirectory}/tester</tester.dir>
         <!-- Byte Buddy of the file redirection (mp.files()): new enough for the class files of JDK 25 (midPoint 4.11's) -->
         <bytebuddy.version>1.17.8</bytebuddy.version>
-        <!-- in-memory PostgreSQL of the tester; the classifier is set by the os profiles below -->
-        <pgmem.version>1.18.2</pgmem.version>
+        <!-- in-memory PostgreSQL of the tester; the classifier is set by the os profiles below. The fork's build
+             (github.com/wadahiro/pgmem, the repository pgmem-fork), not the official 1.18.2: it fixes bugs of it, and
+             has a binary for Intel Macs. Back to the official releases once they have the fixes -->
+        <pgmem.version>1.18.2-p5</pgmem.version>
         <pgmem.classifier>linux-x86_64</pgmem.classifier>
         <!-- in-memory LDAP server for resources kept on the real LDAP connector -->
         <unboundid.version>7.0.3</unboundid.version>
@@ -104,6 +106,13 @@
             <id>evolveum</id>
             <name>Evolveum Public Releases</name>
             <url>https://nexus.evolveum.com/nexus/repository/public/</url>
+            <snapshots>
+                <enabled>false</enabled>
+            </snapshots>
+        </repository>
+        <repository>
+            <id>pgmem-fork</id>
+            <url>https://raw.githubusercontent.com/wadahiro/pgmem/mvn-repo</url>
             <snapshots>
                 <enabled>false</enabled>
             </snapshots>
@@ -265,6 +274,11 @@
             </build>
         </profile>
         <profile>
+            <id>pgmem-darwin-x86_64</id>
+            <activation><os><family>mac</family><arch>x86_64</arch></os></activation>
+            <properties><pgmem.classifier>darwin-x86_64</pgmem.classifier></properties>
+        </profile>
+        <profile>
             <id>pgmem-darwin-arm64</id>
             <activation><os><family>mac</family><arch>aarch64</arch></os></activation>
             <properties><pgmem.classifier>darwin-arm64</pgmem.classifier></properties>
@@ -277,7 +291,11 @@
         <profile>
             <id>pgmem-windows-x86_64</id>
             <activation><os><family>windows</family><arch>amd64</arch></os></activation>
-            <properties><pgmem.classifier>windows-x86_64</pgmem.classifier></properties>
+            <!-- the official build: the fork has none for Windows -->
+            <properties>
+                <pgmem.version>1.18.2</pgmem.version>
+                <pgmem.classifier>windows-x86_64</pgmem.classifier>
+            </properties>
         </profile>
     </profiles>
 

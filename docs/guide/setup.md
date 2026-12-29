@@ -52,10 +52,12 @@ The parent `midpoint-config-tester-parent-<line>` brings:
   `@MidPointConfigTest`, the agent of the file redirection (4.4: the tester attaches it itself), and the tests on the
   JDK that runs Maven, one the line's midPoint supports: the parent checks it (see [Supported lines](lines.md)); 4.4 compiles with
   `--release 11`;
-- Evolveum's repository and the pgmem profiles: the in-memory PostgreSQL
+- Evolveum's repository, pgmem's and the pgmem profiles: the in-memory PostgreSQL
   ([pgmem](https://github.com/shibukawa/pgmem)) is a native binary from `io.github.shibukawa.pgmem:pgmem-native`,
-  classifier `linux-x86_64` (default), `darwin-arm64`, `linux-arm64` or `windows-x86_64` by OS; on another platform
-  give a binary with `-Dpgmem.binary=<path>` (or `PGMEM_BINARY`).
+  classifier `linux-x86_64` (default), `linux-arm64`, `darwin-arm64`, `darwin-x86_64` or `windows-x86_64` by OS; on
+  another platform give a binary with `-Dpgmem.binary=<path>` (or `PGMEM_BINARY`). Until the official releases have
+  its fixes, the binary is that of [a fork](https://github.com/wadahiro/pgmem), from the fork's Maven repository; on
+  Windows, for which the fork has none, it is the official one.
 
 The time zone of the midPoint server is required, `tester.timeZone` (an IANA ID): the parent passes it to the test JVM
 (`-Dtester.timeZone`, `-Duser.timezone`), and the tester fails before midPoint starts without it (`tester.timeZone is
