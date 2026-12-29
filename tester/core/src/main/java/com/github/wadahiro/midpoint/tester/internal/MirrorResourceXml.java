@@ -159,17 +159,26 @@ final class MirrorResourceXml {
     }
 
     static MirrorResourceXml transform(String xml, String connectorOid, ResourceOptions options) {
+        return transform(xml, xml, connectorOid, options);
+    }
+
+    /**
+     * @param effectiveXml what the definition says together with what it inherits ({@link ResourceInheritance}): the
+     *     mirror is made from it, while only {@code xml} itself is rewritten.
+     */
+    static MirrorResourceXml transform(String xml, String effectiveXml, String connectorOid, ResourceOptions options) {
         Document doc = Xml.parse(xml);
         Element resource = doc.getDocumentElement();
+        Element effective = Xml.parse(effectiveXml).getDocumentElement();
         String oid = resource.getAttribute("oid");
         if (!"resource".equals(Xml.objectElementName(resource)) || oid.isEmpty()) {
             throw new IllegalArgumentException("expected a <resource> with an oid");
         }
         if (options.schema() != null) {
-            useSchemaOf(options.schema(), resource);
+            useSchemaOf(options.schema(), effective);
         }
         List<ObjectTypeInfo> objectTypes = new ArrayList<>();
-        for (Element element : descendants(resource, "objectType")) {
+        for (Element element : descendants(effective, "objectType")) {
             objectTypes.add(new ObjectTypeInfo(element));
         }
 
@@ -189,9 +198,9 @@ final class MirrorResourceXml {
         }
 
         // capabilities of the real connector
-        Element capabilities = child(resource, "capabilities");
+        Element capabilities = child(effective, "capabilities");
         Element nativeCaps = capabilities != null ? child(capabilities, "native") : null;
-        SimulatedActivation simulated = SimulatedActivation.of(resource);
+        SimulatedActivation simulated = SimulatedActivation.of(effective);
         boolean activation;
         boolean password;
         boolean validFrom;
@@ -236,7 +245,7 @@ final class MirrorResourceXml {
                 typeClasses.add(t.objectClass);
             }
         });
-        for (ReferenceTypes.ReferenceType r : ReferenceTypes.of(resource)) {
+        for (ReferenceTypes.ReferenceType r : ReferenceTypes.of(effective)) {
             for (String holder : r.holderClasses) {
                 for (String value : r.valueClasses) {
                     if (typeClasses.contains(holder) && typeClasses.contains(value)) {
@@ -247,7 +256,7 @@ final class MirrorResourceXml {
         }
 
         // a stored schema is its definition: a <schema> with only generationConstraints has none
-        Element schema = child(resource, "schema");
+        Element schema = child(effective, "schema");
         if (schema != null && child(schema, "definition") == null) {
             schema = null;
         }
@@ -270,7 +279,7 @@ final class MirrorResourceXml {
                 if (notDeclaring.contains(accountClasses.get(0))) {
                     simulated = simulated.undeclared();
                 }
-                Element name = child(resource, "name");
+                Element name = child(effective, "name");
                 StringBuilder warning = new StringBuilder("resource ")
                         .append(name != null ? name.getTextContent().trim() : oid)
                         .append(": the simulated activation status attribute ri:").append(simulated.attribute)
@@ -344,8 +353,8 @@ final class MirrorResourceXml {
             classes = withValidity;
         }
         if (password) {
-            MirrorClass.PasswordReading reading = passwordReading(nativeCaps, resource);
-            boolean returnedByDefault = passwordReturnedByDefault(nativeCaps, resource);
+            MirrorClass.PasswordReading reading = passwordReading(nativeCaps, effective);
+            boolean returnedByDefault = passwordReturnedByDefault(nativeCaps, effective);
             List<MirrorClass> withReading = new ArrayList<>();
             for (MirrorClass c : classes) {
                 withReading.add(c.withPasswordReading(reading, returnedByDefault));
@@ -387,8 +396,10 @@ final class MirrorResourceXml {
                 additional = child(resource, "additionalConnector")) {
             resource.removeChild(additional);
         }
-        if (nativeCaps != null) {
-            capabilities.removeChild(nativeCaps);
+        Element ownCapabilities = child(resource, "capabilities");
+        Element ownNativeCaps = ownCapabilities != null ? child(ownCapabilities, "native") : null;
+        if (ownNativeCaps != null) {
+            ownCapabilities.removeChild(ownNativeCaps);
         }
         Element connectorRef = doc.createElementNS(NS_C, "connectorRef");
         connectorRef.setAttribute("oid", connectorOid);
@@ -687,7 +698,7 @@ final class MirrorResourceXml {
      * The resource's {@code <schema>} replaced by the stored schema of the file: the first {@code <schema>} with a
      * {@code definition} (the {@code <schema>} copied out of an export, or an exported resource).
      */
-    private static void useSchemaOf(java.nio.file.Path file, Element resource) {
+    static void useSchemaOf(java.nio.file.Path file, Element resource) {
         String text;
         try {
             text = java.nio.file.Files.readString(file, java.nio.charset.StandardCharsets.UTF_8);

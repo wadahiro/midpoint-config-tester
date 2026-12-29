@@ -1,0 +1,4 @@
+# A resource that inherits its stored schema and schemaHandling from a template (<super>, 4.6+):
+# InheritedResourceScenarioTest. midPoint imports the parent before the child (the child refers to it).
+config:
+  dirs: [post-initial-objects]

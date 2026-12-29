@@ -1,0 +1,46 @@
+<resource oid="10000000-0000-0000-0000-00000000e000"
+          xmlns="http://midpoint.evolveum.com/xml/ns/public/common/common-3"
+          xmlns:icfs="http://midpoint.evolveum.com/xml/ns/public/connector/icf-1/resource-schema-3"
+          xmlns:ri="http://midpoint.evolveum.com/xml/ns/public/resource/instance-3"
+          xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+          xmlns:ra="http://midpoint.evolveum.com/xml/ns/public/resource/annotation-3">
+    <name>Base</name>
+    <template>true</template>
+    <abstract>true</abstract>
+    <connectorRef type="ConnectorType" relation="org:default" xmlns:org="http://midpoint.evolveum.com/xml/ns/public/common/org-3"
+                  xmlns:q="http://prism.evolveum.com/xml/ns/public/query-3">
+        <filter>
+            <q:equal>
+                <q:path>connectorType</q:path>
+                <q:value>com.evolveum.polygon.connector.ldap.LdapConnector</q:value>
+            </q:equal>
+        </filter>
+    </connectorRef>
+    <connectorConfiguration xmlns:icfc="http://midpoint.evolveum.com/xml/ns/public/connector/icf-1/connector-schema-3"
+            xmlns:ldap="http://midpoint.evolveum.com/xml/ns/public/connector/icf-1/bundle/com.evolveum.polygon.connector-ldap/com.evolveum.polygon.connector.ldap.LdapConnector">
+        <icfc:configurationProperties>
+            <ldap:host>ldap.example.com</ldap:host>
+        </icfc:configurationProperties>
+    </connectorConfiguration>
+    <schema>
+        <definition>
+            <xsd:schema elementFormDefault="qualified"
+                        targetNamespace="http://midpoint.evolveum.com/xml/ns/public/resource/instance-3">
+                <xsd:import namespace="http://midpoint.evolveum.com/xml/ns/public/resource/annotation-3"/>
+                <xsd:complexType name="inetOrgPerson">
+                    <xsd:annotation>
+                        <xsd:appinfo>
+                            <ra:resourceObject/>
+                            <ra:namingAttribute>ri:dn</ra:namingAttribute>
+                        </xsd:appinfo>
+                    </xsd:annotation>
+                    <xsd:sequence>
+                        <xsd:element minOccurs="0" name="dn" type="xsd:string"/>
+                        <xsd:element minOccurs="0" name="cn" type="xsd:string"/>
+                        <xsd:element minOccurs="0" name="sn" type="xsd:string"/>
+                    </xsd:sequence>
+                </xsd:complexType>
+            </xsd:schema>
+        </definition>
+    </schema>
+</resource>

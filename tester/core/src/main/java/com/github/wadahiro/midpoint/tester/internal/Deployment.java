@@ -18,12 +18,9 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
-import javax.xml.XMLConstants;
 
-import org.w3c.dom.Attr;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
-import org.w3c.dom.NamedNodeMap;
 import org.w3c.dom.Node;
 
 import com.evolveum.midpoint.common.Clock;
@@ -683,8 +680,9 @@ public final class Deployment {
         List<String> unknown = new ArrayList<>();
         List<String> problems = new ArrayList<>();
         Set<String> targetsUsed = new LinkedHashSet<>();
+        ResourceInheritance inheritance = inheritance(stages);
         for (int stage = 0; stage < stages.size(); stage++) {
-            prepareFiles(stages.get(stage), copies.get(stage), unknown, problems, targetsUsed);
+            prepareFiles(stages.get(stage), copies.get(stage), unknown, problems, targetsUsed, inheritance);
         }
         if (!unknown.isEmpty()) {
             problems.add(manifest.file + ": properties not in config.properties: " + String.join(", ", unknown));
@@ -712,7 +710,7 @@ public final class Deployment {
 
     /** Writes a stage's files to its copy (see {@link #prepare}). */
     private void prepareFiles(Map<String, Path> sources, Path copy, List<String> unknown, List<String> problems,
-            Set<String> targetsUsed) {
+            Set<String> targetsUsed, ResourceInheritance inheritance) {
         for (Map.Entry<String, Path> entry : sources.entrySet()) {
             String relative = entry.getKey();
             Path source = entry.getValue();
@@ -731,7 +729,7 @@ public final class Deployment {
                 if (SYSTEM_CONFIGURATION.matcher(text).find()) {
                     systemConfigurationInDeployment = true;
                 }
-                text = retargetResources(text, relative, targetsUsed, problems);
+                text = retargetResources(text, relative, targetsUsed, problems, inheritance);
                 if (manifest.mailRedirect) {
                     text = mp.redirectMail(text);
                 }
@@ -771,7 +769,8 @@ public final class Deployment {
     }
 
     /** Every {@code <resource>} of the file (the root, or a child of {@code <objects>}) moved to its target. */
-    private String retargetResources(String text, String relative, Set<String> targetsUsed, List<String> problems) {
+    private String retargetResources(String text, String relative, Set<String> targetsUsed, List<String> problems,
+            ResourceInheritance inheritance) {
         if (!text.contains("resource")) {
             return text;
         }
@@ -782,17 +781,7 @@ public final class Deployment {
             // midPoint's import reports it
             return text;
         }
-        Element root = doc.getDocumentElement();
-        List<Element> resources = new ArrayList<>();
-        if ("resource".equals(Xml.objectElementName(root))) {
-            resources.add(root);
-        } else {
-            for (Node n = root.getFirstChild(); n != null; n = n.getNextSibling()) {
-                if (n instanceof Element && "resource".equals(Xml.objectElementName((Element) n))) {
-                    resources.add((Element) n);
-                }
-            }
-        }
+        List<Element> resources = resources(doc);
         if (resources.isEmpty()) {
             return text;
         }
@@ -807,8 +796,16 @@ public final class Deployment {
             ResourceOptions options = target != null ? target.options : ResourceOptions.defaults();
             String fileName = relative.replace('/', '_') + (resources.size() > 1 ? "-" + (++index) : "");
             MidPointImpl.Retargeted retargeted;
+            Element effective;
             try {
-                retargeted = mp.retarget(standalone(resource), fileName, options);
+                List<String> missing = new ArrayList<>();
+                effective = inheritance.effective(resource, missing,
+                        chain -> ResourceMerge.merge(mp.prismContext(), chain));
+                for (String warning : missing) {
+                    warnings.add(relative + ": resource " + name + ": " + warning);
+                }
+                retargeted = mp.retarget(serialize(ResourceInheritance.standalone(resource)), serialize(effective),
+                        fileName, options);
             } catch (IllegalArgumentException e) {
                 // reported with the others after every file (a deployment often has several such resources)
                 problems.add(relative + ": resource " + name + " cannot be moved to the tester's "
@@ -822,34 +819,57 @@ public final class Deployment {
             standIns.put(name, retargeted.xml);
             targetsUsed.add(name);
             Document transformed = Xml.parse(retargeted.xml);
-            associations.put(name, associations(transformed.getDocumentElement()));
+            associations.put(name, associations(effective));
             Node imported = doc.importNode(transformed.getDocumentElement(), true);
             resource.getParentNode().replaceChild(imported, resource);
         }
         return Xml.serialize(doc);
     }
 
-    /** The element as a document of its own, with the namespace declarations of its ancestors. */
-    private static String standalone(Element element) {
-        Document doc;
-        try {
-            doc = javax.xml.parsers.DocumentBuilderFactory.newInstance().newDocumentBuilder().newDocument();
-        } catch (javax.xml.parsers.ParserConfigurationException e) {
-            throw new IllegalStateException(e);
-        }
-        Element copy = (Element) doc.importNode(element, true);
-        doc.appendChild(copy);
-        for (Node n = element.getParentNode(); n instanceof Element; n = n.getParentNode()) {
-            NamedNodeMap attributes = n.getAttributes();
-            for (int i = 0; i < attributes.getLength(); i++) {
-                Attr attribute = (Attr) attributes.item(i);
-                if (XMLConstants.XMLNS_ATTRIBUTE_NS_URI.equals(attribute.getNamespaceURI())
-                        && !copy.hasAttributeNS(XMLConstants.XMLNS_ATTRIBUTE_NS_URI, attribute.getLocalName())) {
-                    copy.setAttributeNS(XMLConstants.XMLNS_ATTRIBUTE_NS_URI, attribute.getName(), attribute.getValue());
+    private static String serialize(Element root) {
+        return Xml.serialize(root.getOwnerDocument());
+    }
+
+    /** Every {@code <resource>} of the document: the root, or a child of {@code <objects>}. */
+    private static List<Element> resources(Document doc) {
+        Element root = doc.getDocumentElement();
+        List<Element> resources = new ArrayList<>();
+        if ("resource".equals(Xml.objectElementName(root))) {
+            resources.add(root);
+        } else {
+            for (Node n = root.getFirstChild(); n != null; n = n.getNextSibling()) {
+                if (n instanceof Element && "resource".equals(Xml.objectElementName((Element) n))) {
+                    resources.add((Element) n);
                 }
             }
         }
-        return Xml.serialize(doc);
+        return resources;
+    }
+
+    /**
+     * The resource definitions of every file as written (properties substituted), read before any is moved to its
+     * target: an ancestor may come after its descendants, and the move takes its stored schema out.
+     */
+    private ResourceInheritance inheritance(List<Map<String, Path>> stages) {
+        ResourceInheritance inheritance = new ResourceInheritance(manifest.targets);
+        for (Map<String, Path> sources : stages) {
+            for (Map.Entry<String, Path> file : sources.entrySet()) {
+                if (!file.getKey().endsWith(".xml")) {
+                    continue;
+                }
+                try {
+                    // unknown properties and unreadable XML are reported when the file is prepared
+                    String text = substitute(Files.readString(file.getValue(), StandardCharsets.UTF_8), file.getKey(),
+                            new ArrayList<>());
+                    if (text.contains("resource")) {
+                        resources(Xml.parse(text)).forEach(inheritance::add);
+                    }
+                } catch (IOException | IllegalArgumentException e) {
+                    continue;
+                }
+            }
+        }
+        return inheritance;
     }
 
     private static List<Association> associations(Element resource) {

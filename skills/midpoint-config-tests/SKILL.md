@@ -76,7 +76,9 @@ preparation scripts for that.
 | typed names | `names: { package: ... }` |
 | JDK | Maven on a JDK the line's midPoint supports (4.4: 11, 17; 4.8 to 4.10: 17, 21; 4.11: 21, 25; the parent checks it), pinned in the repository (`mise.toml`, `.sdkmanrc`) |
 
-Resources deployed without a stored `<schema>` (its `definition`; midPoint fetches it from the real connector):
+Resources deployed without a stored `<schema>` (its `definition`; midPoint fetches it from the real connector).
+A resource that inherits one through `<super>` has it (no entry of its own; not on a real connector); one of
+`targets.<parent>.schema` is inherited too, the parent's other target options are not.
 - **Best**: export each such resource from a midPoint that has connected to the real system (STG, a local environment;
   after a test connection), copy its `<schema>...</schema>` element as it is into a file (the usual prefixes are
   declared for it), and give the file: `schema: schema/<resource>.xml`. The mirror then has the real classes, multiplicities, naming attributes and

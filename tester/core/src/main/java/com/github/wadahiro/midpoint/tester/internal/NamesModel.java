@@ -130,6 +130,8 @@ public final class NamesModel {
                 files.put("then " + (i + 1) + ": " + file.getKey(), file.getValue());
             }
         }
+        // every object first: a resource may inherit from one of a later file
+        Map<String, List<Element>> objectsByFile = new LinkedHashMap<>();
         for (Map.Entry<String, Path> file : files.entrySet()) {
             if (!file.getKey().endsWith(".xml")) {
                 continue;
@@ -160,16 +162,20 @@ public final class NamesModel {
             } else {
                 objects.add(root);
             }
-            for (Element object : objects) {
-                readObject(variant, file.getKey(), object);
-            }
+            objectsByFile.put(file.getKey(), objects);
         }
+        ResourceInheritance inheritance = new ResourceInheritance(manifest.targets);
+        objectsByFile.values().forEach(objects -> objects.stream()
+                .filter(o -> "resource".equals(Xml.objectElementName(o)))
+                .forEach(inheritance::add));
+        objectsByFile.forEach((file, objects) -> objects
+                .forEach(object -> readObject(variant, file, object, inheritance)));
         if (manifest.schema != null) {
             readSchema(variant);
         }
     }
 
-    private void readObject(String variant, String file, Element object) {
+    private void readObject(String variant, String file, Element object, ResourceInheritance inheritance) {
         String[] type = OBJECT_TYPES.get(Xml.objectElementName(object));
         if (type == null) {
             return;
@@ -184,7 +190,17 @@ public final class NamesModel {
             n.oids.add(oid);
         }
         if ("resource".equals(Xml.objectElementName(object))) {
-            for (String attribute : attributes(object, name)) {
+            List<Element> chain;
+            try {
+                // what cannot be followed is reported by the load
+                chain = inheritance.chain(object, new ArrayList<>());
+            } catch (IllegalArgumentException e) {
+                chain = List.of(object);
+            }
+            // names only, so nothing to merge (and no midPoint runs here): every attribute of the chain
+            Set<String> attributes = new LinkedHashSet<>();
+            chain.forEach(definition -> attributes.addAll(attributes(definition, name)));
+            for (String attribute : attributes) {
                 add(variant, "attributes:" + name, "AttributeRef", attribute, name, null, file);
             }
         }

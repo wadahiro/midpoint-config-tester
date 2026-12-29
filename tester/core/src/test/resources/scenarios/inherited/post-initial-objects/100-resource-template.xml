@@ -1,0 +1,56 @@
+<resource oid="10000000-0000-0000-0000-00000000e001"
+          xmlns="http://midpoint.evolveum.com/xml/ns/public/common/common-3"
+          xmlns:icfs="http://midpoint.evolveum.com/xml/ns/public/connector/icf-1/resource-schema-3"
+          xmlns:ri="http://midpoint.evolveum.com/xml/ns/public/resource/instance-3"
+          xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+          xmlns:ra="http://midpoint.evolveum.com/xml/ns/public/resource/annotation-3">
+    <name>Template</name>
+    <template>true</template>
+    <abstract>true</abstract>
+    <super>
+        <resourceRef oid="10000000-0000-0000-0000-00000000e000"/>
+    </super>
+    <additionalConnector>
+        <name>ssh</name>
+        <connectorRef type="ConnectorType" xmlns:q="http://prism.evolveum.com/xml/ns/public/query-3">
+            <filter>
+                <q:equal>
+                    <q:path>connectorType</q:path>
+                    <q:value>com.evolveum.polygon.connector.ssh.SshConnector</q:value>
+                </q:equal>
+            </filter>
+        </connectorRef>
+        <connectorConfiguration xmlns:icfc="http://midpoint.evolveum.com/xml/ns/public/connector/icf-1/connector-schema-3"
+                xmlns:ssh="http://midpoint.evolveum.com/xml/ns/public/connector/icf-1/bundle/com.evolveum.polygon.connector-ssh/com.evolveum.polygon.connector.ssh.SshConnector">
+            <icfc:configurationProperties>
+                <ssh:host>ssh.example.com</ssh:host>
+            </icfc:configurationProperties>
+        </connectorConfiguration>
+    </additionalConnector>
+    <schemaHandling>
+        <objectType>
+            <kind>account</kind>
+            <intent>default</intent>
+            <default>true</default>
+            <delineation>
+                <objectClass>ri:inetOrgPerson</objectClass>
+            </delineation>
+            <focus>
+                <type>UserType</type>
+            </focus>
+            <attribute>
+                <ref>ri:dn</ref>
+                <outbound>
+                    <source><path>name</path></source>
+                    <expression><script><code>'uid=' + name + ',dc=example,dc=com'</code></script></expression>
+                </outbound>
+            </attribute>
+            <attribute>
+                <ref>ri:cn</ref>
+                <outbound>
+                    <source><path>fullName</path></source>
+                </outbound>
+            </attribute>
+        </objectType>
+    </schemaHandling>
+</resource>

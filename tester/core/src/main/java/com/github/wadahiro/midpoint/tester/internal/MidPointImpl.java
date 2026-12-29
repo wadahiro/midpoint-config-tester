@@ -297,12 +297,17 @@ final class MidPointImpl implements MidPoint {
      * definition as rewritten is written to {@code <workDir>/tester-resources/<fileName>}. Nothing is imported.
      */
     Retargeted retarget(String resourceXml, String fileName, ResourceOptions options) {
+        return retarget(resourceXml, resourceXml, fileName, options);
+    }
+
+    /** {@link #retarget} of a definition that inherits: {@code effectiveXml} as {@link ResourceInheritance} has it. */
+    Retargeted retarget(String resourceXml, String effectiveXml, String fileName, ResourceOptions options) {
         if (options.isRealConnector()) {
             return retargetReal(resourceXml, fileName, options);
         }
         MirrorResourceXml resource;
         try {
-            resource = MirrorResourceXml.transform(resourceXml, mirrorConnectorOid(), options);
+            resource = MirrorResourceXml.transform(resourceXml, effectiveXml, mirrorConnectorOid(), options);
         } catch (IllegalArgumentException e) {
             throw new IllegalArgumentException(fileName + ": " + e.getMessage(), e);
         }

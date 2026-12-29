@@ -1,0 +1,11 @@
+<user oid="10000000-0000-0000-0000-00000000e003"
+      xmlns="http://midpoint.evolveum.com/xml/ns/public/common/common-3">
+    <name>jdoe</name>
+    <fullName>John Doe</fullName>
+    <familyName>Doe</familyName>
+    <assignment>
+        <construction>
+            <resourceRef oid="10000000-0000-0000-0000-00000000e002"/>
+        </construction>
+    </assignment>
+</user>

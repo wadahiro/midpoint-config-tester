@@ -1,0 +1,45 @@
+<!-- only what differs from the template -->
+<resource oid="10000000-0000-0000-0000-00000000e002"
+          xmlns="http://midpoint.evolveum.com/xml/ns/public/common/common-3"
+          xmlns:icfs="http://midpoint.evolveum.com/xml/ns/public/connector/icf-1/resource-schema-3"
+          xmlns:ri="http://midpoint.evolveum.com/xml/ns/public/resource/instance-3">
+    <name>Child</name>
+    <super>
+        <resourceRef oid="10000000-0000-0000-0000-00000000e001"/>
+    </super>
+    <connectorConfiguration xmlns:icfc="http://midpoint.evolveum.com/xml/ns/public/connector/icf-1/connector-schema-3"
+            xmlns:ldap="http://midpoint.evolveum.com/xml/ns/public/connector/icf-1/bundle/com.evolveum.polygon.connector-ldap/com.evolveum.polygon.connector.ldap.LdapConnector">
+        <icfc:configurationProperties>
+            <ldap:port>1389</ldap:port>
+        </icfc:configurationProperties>
+    </connectorConfiguration>
+    <additionalConnector>
+        <name>ssh</name>
+        <connectorRef type="ConnectorType" xmlns:q="http://prism.evolveum.com/xml/ns/public/query-3">
+            <filter>
+                <q:equal>
+                    <q:path>connectorType</q:path>
+                    <q:value>com.evolveum.polygon.connector.ssh.SshConnector</q:value>
+                </q:equal>
+            </filter>
+        </connectorRef>
+        <connectorConfiguration xmlns:icfc="http://midpoint.evolveum.com/xml/ns/public/connector/icf-1/connector-schema-3"
+                xmlns:ssh="http://midpoint.evolveum.com/xml/ns/public/connector/icf-1/bundle/com.evolveum.polygon.connector-ssh/com.evolveum.polygon.connector.ssh.SshConnector">
+            <icfc:configurationProperties>
+                <ssh:host>ssh2.example.com</ssh:host>
+            </icfc:configurationProperties>
+        </connectorConfiguration>
+    </additionalConnector>
+    <schemaHandling>
+        <objectType>
+            <kind>account</kind>
+            <intent>default</intent>
+            <attribute>
+                <ref>ri:sn</ref>
+                <outbound>
+                    <source><path>familyName</path></source>
+                </outbound>
+            </attribute>
+        </objectType>
+    </schemaHandling>
+</resource>

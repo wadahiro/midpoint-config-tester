@@ -700,6 +700,45 @@ class MirrorResourceXmlTest {
         return target.enabled("bob");
     }
 
+    @Test
+    void theMirrorIsMadeFromTheEffectiveDefinitionAndOnlyTheDefinitionItselfIsRewritten() {
+        String effective = HEAD + "<schema><definition><xsd:schema><xsd:complexType name='person'>"
+                + "<xsd:annotation><xsd:appinfo><ra:namingAttribute>ri:login</ra:namingAttribute></xsd:appinfo>"
+                + "</xsd:annotation><xsd:sequence><xsd:element name='login'/></xsd:sequence></xsd:complexType>"
+                + "</xsd:schema></definition></schema>"
+                + "<schemaHandling><objectType><objectClass>ri:person</objectClass></objectType></schemaHandling>"
+                + "<capabilities><native><cap:password xmlns:cap='urn:cap'/></native></capabilities></resource>";
+
+        MirrorResourceXml r = MirrorResourceXml.transform(HEAD + "</resource>", effective, "connector-oid",
+                ResourceOptions.defaults());
+
+        assertThat(r.accountClasses).containsExactly("person");
+        assertThat(classes(r).get("person").password).isTrue();
+        assertThat(r.xml).contains("mirror:instanceId").doesNotContain("person", "complexType", "urn:cap");
+    }
+
+    @Test
+    void anAncestorOfSuperMissingOrInACycle() {
+        ResourceInheritance inheritance = new ResourceInheritance(Map.of());
+        java.util.List<String> warnings = new java.util.ArrayList<>();
+        inheritance.chain(element(resource("c", "<super><resourceRef oid='gone'/></super>")), warnings);
+        assertThat(warnings).singleElement().asString().contains("gone", "not in the config directories");
+
+        inheritance.add(element(resource("a", "<super><resourceRef oid='b'/></super>")));
+        inheritance.add(element(resource("b", "<super><resourceRef oid='a'/></super>")));
+        assertThatThrownBy(() -> inheritance.chain(
+                element(resource("a", "<super><resourceRef oid='b'/></super>")), warnings))
+                .hasMessageContaining("refers back");
+    }
+
+    private static String resource(String oid, String content) {
+        return HEAD.replace("oid='r1'", "oid='" + oid + "'") + content + "</resource>";
+    }
+
+    private static org.w3c.dom.Element element(String xml) {
+        return Xml.parse(xml).getDocumentElement();
+    }
+
     private static MirrorResourceXml transform(String xml) {
         return transform(xml, ResourceOptions.defaults());
     }

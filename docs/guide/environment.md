@@ -19,7 +19,9 @@ written to `<workDir>/tester-resources/`.
 
 **Target systems.** The mirror connector is an in-memory ConnId connector that reproduces the real resource's schema
 (from the stored `<schema>` of a definition exported from midPoint; without one, the object classes and attributes
-`schemaHandling` uses, as strings) and its activation and password capabilities. A `TargetSystem` reads and changes it
+`schemaHandling` uses, as strings) and its activation and password capabilities. A resource of the config directories
+that inherits (`<super>`) is mirrored from what it declares together with its ancestors, the stored schema and
+`schemaHandling` among it (not on a real connector, nor one a test imports itself). A `TargetSystem` reads and changes it
 with the real resource's names: objects by their naming attribute (`icfs:name`, or e.g. the DN), attributes by local
 name. A test's write of an attribute the object class does not have (`t.target(...).add`, `modify`) is refused
 (`IllegalArgumentException`): midPoint would never see it, so it is a typo of the test. Validity dates (ConnId's `__ENABLE_DATE__` / `__DISABLE_DATE__`, midPoint's `activation/validFrom` / `validTo`)
