@@ -1,3 +1,17 @@
+# [0.30.0](https://github.com/wadahiro/midpoint-config-tester/compare/v0.29.3...v0.30.0) (2026-12-30)
+
+
+### Bug Fixes
+
+* keep the stored schema's matching rules on the mirror ([382c7b7](https://github.com/wadahiro/midpoint-config-tester/commit/382c7b7a0a230b7d9615e0c49bc7d5c7f8489cab))
+* restore midPoint's legacy transports between tests ([d36427c](https://github.com/wadahiro/midpoint-config-tester/commit/d36427c3da63823b4b5a9b843778bf67abb559c8))
+
+
+### Features
+
+* open mailed password links and sign in ([cc193cb](https://github.com/wadahiro/midpoint-config-tester/commit/cc193cbe7d69de362045727a712ffdd549856462))
+* unblock tests and make failures easier to trace ([c3af46a](https://github.com/wadahiro/midpoint-config-tester/commit/c3af46a880bf6538cc936fc629837527c788b56a))
+
 ## [0.29.3](https://github.com/wadahiro/midpoint-config-tester/compare/v0.29.2...v0.29.3) (2026-12-29)
 
 
