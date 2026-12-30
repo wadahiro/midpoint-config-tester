@@ -86,7 +86,6 @@ final class MirrorResourceXml {
     final List<String> otherClasses;
     /** The associations that refer by name or identifier, as links between the classes. */
     final List<MirrorLink> references;
-    final boolean referentialIntegrity;
     final boolean caseInsensitiveNames;
     /** The simulated activation status of the account objects ({@code capabilities/configured}), or null. */
     final SimulatedActivation simulatedActivation;
@@ -107,7 +106,6 @@ final class MirrorResourceXml {
         this.accountClasses = accountClasses;
         this.otherClasses = otherClasses;
         this.references = references;
-        this.referentialIntegrity = options.hasReferentialIntegrity();
         this.caseInsensitiveNames = options.hasCaseInsensitiveNames();
     }
 
@@ -120,8 +118,12 @@ final class MirrorResourceXml {
         final QName holderAttribute;
         final String valueClass;
         final QName valueAttribute;
+        /** The definition says the resource keeps the references valid: midPoint does not. */
+        final boolean resourceKeepsValid;
 
-        Association(String holderClass, QName holderAttribute, String valueClass, QName valueAttribute) {
+        Association(String holderClass, QName holderAttribute, String valueClass, QName valueAttribute,
+                boolean resourceKeepsValid) {
+            this.resourceKeepsValid = resourceKeepsValid;
             this.holderClass = holderClass;
             this.holderAttribute = holderAttribute;
             this.valueClass = valueClass;
@@ -253,7 +255,8 @@ final class MirrorResourceXml {
             for (String holder : r.holderClasses) {
                 for (String value : r.valueClasses) {
                     if (typeClasses.contains(holder) && typeClasses.contains(value)) {
-                        associations.add(new Association(holder, r.holderAttribute, value, r.valueAttribute));
+                        associations.add(new Association(holder, r.holderAttribute, value, r.valueAttribute,
+                                r.resourceKeepsValid));
                     }
                 }
             }
@@ -342,6 +345,24 @@ final class MirrorResourceXml {
             }
             classes = changed;
         }
+        for (String[] generated : options.generatedAttributes()) {
+            List<MirrorClass> changed = new ArrayList<>();
+            boolean found = false;
+            for (MirrorClass c : classes) {
+                boolean match = c.midPointName.equals(generated[0]);
+                found |= match;
+                if (match && (generated[1].equals(c.namingAttribute) || generated[1].equals(c.uidAttribute))) {
+                    throw new IllegalArgumentException("targets generated " + generated[1] + ": it names or"
+                            + " identifies the objects of " + generated[0] + " (see identifier)");
+                }
+                changed.add(match ? c.withGeneratedAttribute(generated[1], generated[2]) : c);
+            }
+            if (!found) {
+                throw new IllegalArgumentException("targets generated " + generated[1] + ": no object class "
+                        + generated[0]);
+            }
+            classes = changed;
+        }
         if (options.identifierIsConnIdUid()) {
             List<MirrorClass> generating = new ArrayList<>();
             for (MirrorClass c : classes) {
@@ -374,14 +395,19 @@ final class MirrorResourceXml {
             }
             classes = withReading;
         }
-        // referential integrity needs every association to be a reference; otherwise those that are not are left out
+        // referential integrity asked for needs every association to be a reference; else those that are not are left out
         List<MirrorLink> references = new ArrayList<>();
         for (Association a : associations) {
+            Boolean asked = options.referentialIntegrityAsked();
+            boolean kept = asked != null ? asked : a.resourceKeepsValid;
             try {
-                references.add(link(classes, a, "referential integrity"));
+                references.add(link(classes, a, "referential integrity", kept));
             } catch (IllegalArgumentException e) {
                 if (options.hasReferentialIntegrity()) {
                     throw e;
+                }
+                if (kept) {
+                    warnings.add(e.getMessage() + ": the mirror leaves its values as they are");
                 }
             }
         }
@@ -756,8 +782,9 @@ final class MirrorResourceXml {
         boolean objectToSubject = direction == null || "objectToSubject".equals(direction.getTextContent().trim());
         ObjectTypeInfo holder = objectToSubject ? target : subject;
         ObjectTypeInfo valueSide = objectToSubject ? subject : target;
+        // midPoint reads explicitReferentialIntegrity only where the other object holds the reference
         return new Association(holder.objectClass, Xml.qname(associationAttribute), valueSide.objectClass,
-                Xml.qname(valueAttribute));
+                Xml.qname(valueAttribute), objectToSubject && ReferenceTypes.resourceKeepsValid(association));
     }
 
     /** The namespaces a stored schema copied out of an export uses, with their usual prefixes. */
@@ -832,7 +859,7 @@ final class MirrorResourceXml {
                         + computed.sourceAttribute);
             }
             for (Association source : sources) {
-                MirrorLink link = link(out, source, "computed attribute " + computed.attribute);
+                MirrorLink link = link(out, source, "computed attribute " + computed.attribute, false);
                 for (int i = 0; i < out.size(); i++) {
                     if (out.get(i).connIdName.equals(link.valueClass)) {
                         out.set(i, out.get(i).withComputed(computed.attribute, link));
@@ -860,7 +887,7 @@ final class MirrorResourceXml {
             }
             MirrorLink link;
             try {
-                link = link(out, a, "shortcut attribute " + attribute);
+                link = link(out, a, "shortcut attribute " + attribute, false);
             } catch (IllegalArgumentException e) {
                 link = null;
             }
@@ -875,7 +902,7 @@ final class MirrorResourceXml {
     }
 
     /** The association as a link between mirror classes; its values must be names or identifiers. */
-    private static MirrorLink link(List<MirrorClass> classes, Association a, String purpose) {
+    private static MirrorLink link(List<MirrorClass> classes, Association a, String purpose, boolean keptValid) {
         MirrorClass holder = byName(classes, a.holderClass);
         MirrorClass value = byName(classes, a.valueClass);
         String local = a.valueAttribute.getLocalPart();
@@ -892,7 +919,8 @@ final class MirrorResourceXml {
                     + a.holderAttribute.getLocalPart() + " refers to " + a.valueClass + " by " + a.valueAttribute
                     + ", which is neither its naming attribute nor its identifier");
         }
-        return new MirrorLink(holder.connIdName, a.holderAttribute.getLocalPart(), value.connIdName, byUid);
+        return new MirrorLink(holder.connIdName, a.holderAttribute.getLocalPart(), value.connIdName, byUid,
+                keptValid);
     }
 
     private static MirrorClass byName(List<MirrorClass> classes, String midPointName) {

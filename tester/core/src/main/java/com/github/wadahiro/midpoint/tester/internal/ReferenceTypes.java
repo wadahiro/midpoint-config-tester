@@ -41,9 +41,12 @@ final class ReferenceTypes {
         final QName holderAttribute;
         final List<String> valueClasses;
         final QName valueAttribute;
+        /** The definition says the resource keeps the references valid: midPoint does not. */
+        final boolean resourceKeepsValid;
 
         ReferenceType(boolean objectToSubject, List<String> holderClasses, QName holderAttribute,
-                List<String> valueClasses, QName valueAttribute) {
+                List<String> valueClasses, QName valueAttribute, boolean resourceKeepsValid) {
+            this.resourceKeepsValid = resourceKeepsValid;
             this.objectToSubject = objectToSubject;
             this.holderClasses = holderClasses;
             this.holderAttribute = holderAttribute;
@@ -81,10 +84,17 @@ final class ReferenceTypes {
             Element direction = child(type, "direction");
             boolean objectToSubject = direction == null || "objectToSubject".equals(direction.getTextContent().trim());
             out.add(objectToSubject
-                    ? new ReferenceType(true, objectClasses, objectBinding, subjectClasses, subjectBinding)
-                    : new ReferenceType(false, subjectClasses, subjectBinding, objectClasses, objectBinding));
+                    ? new ReferenceType(true, objectClasses, objectBinding, subjectClasses, subjectBinding,
+                            resourceKeepsValid(type))
+                    : new ReferenceType(false, subjectClasses, subjectBinding, objectClasses, objectBinding, false));
         }
         return out;
+    }
+
+    /** Whether an association or reference type says {@code explicitReferentialIntegrity} false. */
+    static boolean resourceKeepsValid(Element association) {
+        Element explicit = child(association, "explicitReferentialIntegrity");
+        return explicit != null && "false".equals(explicit.getTextContent().trim());
     }
 
     private static QName binding(Element participant) {

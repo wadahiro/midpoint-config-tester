@@ -284,7 +284,7 @@ class MirrorResourceXmlTest {
         assertThat(cert.uidAttribute).isEqualTo("certId");
 
         MirrorResource store = new MirrorResource("issued");
-        store.define(java.util.List.of(cert), java.util.List.of(), false, false);
+        store.define(java.util.List.of(cert), java.util.List.of(), false);
         MirrorObject object = new MirrorObject();
         object.name = "t1/alice";
         object.attributes.put("days", java.util.List.of("214"));
@@ -340,6 +340,37 @@ class MirrorResourceXmlTest {
             + "</schemaHandling></resource>";
 
     @Test
+    void anAssociationTheResourceKeepsValidIsKeptWithoutAnOption() {
+        String declared = SCIM_LIKE.replace("</valueAttribute>",
+                "</valueAttribute><explicitReferentialIntegrity>false</explicitReferentialIntegrity>");
+        assertThat(declared).isNotEqualTo(SCIM_LIKE);
+
+        assertThat(transform(declared).references).allMatch(link -> link.keptValid);
+        assertThat(transform(declared, ResourceOptions.defaults().referentialIntegrity(false)).references)
+                .noneMatch(link -> link.keptValid);
+        // midPoint reads the element only where the other object holds the reference
+        String subjectHolds = declared.replace("<associationAttribute>",
+                "<direction>subjectToObject</direction><associationAttribute>")
+                .replace("ri:id</valueAttribute>", "icfs:name</valueAttribute>");
+        assertThat(transform(subjectHolds).references).noneMatch(link -> link.keptValid);
+    }
+
+    /** 4.9 and later: a simulated reference type says it too. */
+    @Test
+    void aReferenceTypeTheResourceKeepsValidIsKept() {
+        String type = "<capabilities><configured><references><type>"
+                + "<explicitReferentialIntegrity>false</explicitReferentialIntegrity>"
+                + "<subject><delineation><objectClass>ri:User</objectClass></delineation>"
+                + "<primaryBindingAttributeRef>ri:id</primaryBindingAttributeRef></subject>"
+                + "<object><delineation><objectClass>ri:Group</objectClass></delineation>"
+                + "<primaryBindingAttributeRef>ri:members</primaryBindingAttributeRef></object>"
+                + "</type></references></configured></capabilities></resource>";
+        String xml = SCIM_LIKE.replaceAll("<association>.*</association>", "").replace("</resource>", type);
+
+        assertThat(transform(xml).references).singleElement().satisfies(link -> assertThat(link.keptValid).isTrue());
+    }
+
+    @Test
     void computedAttributeAndIntegrityFollowTheAssociation() {
         MirrorResourceXml r = transform(SCIM_LIKE,
                 ResourceOptions.defaults().computed("groups", "Group", "members").referentialIntegrity());
@@ -349,17 +380,17 @@ class MirrorResourceXmlTest {
         assertThat(user.computed.get("groups").holderClass).isEqualTo("Group");
         assertThat(user.computed.get("groups").byUid).isTrue();              // members hold ids
         assertThat(user.attributes.get("groups").creatable).isFalse();
-        assertThat(r.referentialIntegrity).isTrue();
+        assertThat(r.references).allMatch(link -> link.keptValid);
         assertThat(r.references).hasSize(1);
         assertThat(r.references.get(0).holderAttribute).isEqualTo("members");
         assertThat(r.references.get(0).valueClass).isEqualTo("User");
     }
 
     @Test
-    void noReferentialIntegrityOrCaseInsensitiveNamesUnlessAsked() {
+    void noReferentialIntegrityOrCaseInsensitiveNamesUnlessAskedOrDeclared() {
         MirrorResourceXml r = transform(SCIM_LIKE);
         assertThat(r.references).hasSize(1);
-        assertThat(r.referentialIntegrity).isFalse();
+        assertThat(r.references).noneMatch(link -> link.keptValid);
         assertThat(r.caseInsensitiveNames).isFalse();
         assertThat(transform(SCIM_LIKE, ResourceOptions.defaults().caseInsensitiveNames()).caseInsensitiveNames)
                 .isTrue();

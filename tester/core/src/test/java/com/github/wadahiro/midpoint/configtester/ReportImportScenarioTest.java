@@ -9,6 +9,9 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
+import com.evolveum.midpoint.xml.ns._public.common.common_3.InternalsConfigurationType;
+import com.evolveum.midpoint.xml.ns._public.common.common_3.OperationResultHandlingStrategyType;
+import com.evolveum.midpoint.xml.ns._public.common.common_3.SystemConfigurationType;
 import com.evolveum.midpoint.xml.ns._public.common.common_3.OperationResultStatusType;
 
 /**
@@ -52,6 +55,25 @@ class ReportImportScenarioTest {
 
         assertThat(in.status()).isEqualTo(OperationResultStatusType.PARTIAL_ERROR);
         assertThat(in.errors()).hasSize(10).allSatisfy(e -> assertThat(e).contains("Cannot get property 'oid'"));
+        assertThat(in.errorsHidden()).isEqualTo(20);
+    }
+
+    /** The limit is midPoint's: the system configuration's handling of operation results. */
+    @Test
+    void theSystemConfigurationSetsHowManyFailedRowsAreKept(MidPointConfigTester t) {
+        assumeFalse("4.0".equals(t.midpoint().line()), "midPoint 4.0 has no report import");
+        t.midpoint().modify(SystemConfigurationType.class, "SystemConfiguration", SystemConfigurationType.F_INTERNALS,
+                new InternalsConfigurationType().operationResultHandlingStrategy(
+                        new OperationResultHandlingStrategyType().global(true).subresultStripThreshold(100)));
+        List<String> lines = new ArrayList<>(List.of("\"name\""));
+        for (int i = 0; i < 30; i++) {
+            lines.add("\"nobody" + i + "\"");
+        }
+
+        var in = t.midpoint().reports().importFrom("import-descriptions", lines);
+
+        assertThat(in.errors()).hasSize(30);
+        assertThat(in.errorsHidden()).isZero();
     }
 
     @Test

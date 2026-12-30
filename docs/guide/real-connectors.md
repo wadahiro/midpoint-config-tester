@@ -120,13 +120,18 @@ What the tester changes in the definition (the resource as imported is in `<work
   `TargetSystem`, accounts are the rows named by the name column; there are no groups. Live synchronization: the
   connector copies the file to `<tmpFolder>/<file>.sync.<token>` (the token is the time in milliseconds) and a run
   reports the rows added, changed and deleted since the copy of its token.
+  A broken source is a broken file: `mp.csv("HR").delete()` for a missing one, `writeText` for an empty or malformed
+  one, a row with an empty unique column included. midPoint then fails as it does in production, which the mirror does
+  not imitate.
 - **LDAP**: an UnboundID LDAP SDK `InMemoryDirectoryServer` per resource on the loopback interface, serving
   `baseContext` with the SDK's standard schema (RFC 4512/4519/2798...; note that it has `member` optional in
   `groupOfNames`), checking entries against it (required and allowed attributes, syntaxes, single structural class)
   and generating `entryUUID`. The base entry is created (`domain`, `organization`, `organizationalUnit` by its RDN);
   the tree below it comes from the test (`loadLdif`, or `TargetSystem.addObject`, which adds the object class's
-  superior classes and the RDN attributes). `ResourceOptions.referentialIntegrity()` turns on the server's referential
-  integrity for the association attributes of `schemaHandling`. No `memberOf`, no password policy, no access control.
+  superior classes and the RDN attributes). The server keeps references valid (referential
+  integrity) for the association attributes whose association says `explicitReferentialIntegrity` false;
+  `ResourceOptions.referentialIntegrity()` turns it on for all association attributes of `schemaHandling`,
+  `referentialIntegrity(false)` for none. No `memberOf`, no password policy, no access control.
   No native activation either (the `LdapConnector` has none for a generic server, and server lock attributes such as
   389 DS `nsAccountLock` or OpenLDAP `pwdAccountLockedTime` are not in the standard schema): simulate the status on an
   attribute the schema has (e.g. `employeeType`). The server keeps a

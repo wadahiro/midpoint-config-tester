@@ -77,6 +77,8 @@ c.remediate();
 t.user("jack").hasNoAssignment("Auditor");
 // a campaign started elsewhere (a task, a script, a report import, the model API): by name or OID
 t.campaign("Role assignments 1").reviews().forUser("jack").single().accept(t.actor("sec-officer"));
+// two reviewers of a stage have a review each (forUser finds both): name the one who decides
+c.reviews().forUser("jack").forReviewer("sec-officer").single().accept(t.actor("sec-officer"));
 
 ReportOutput out = t.report("Users by cost center").run(Map.of("costCenter", "IT"));
 out.hasRows(2).hasRowWith("User", "jack");

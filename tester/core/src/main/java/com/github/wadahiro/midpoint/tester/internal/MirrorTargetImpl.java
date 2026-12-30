@@ -52,7 +52,7 @@ final class MirrorTargetImpl implements ManagedTarget {
      */
     static MirrorTargetImpl scriptsOnly(String instanceId) {
         MirrorTargetImpl target = new MirrorTargetImpl(MirrorStore.getOrCreate(instanceId));
-        target.resource.define(List.of(), List.of(), false, false);
+        target.resource.define(List.of(), List.of(), false);
         return target;
     }
 
@@ -70,7 +70,7 @@ final class MirrorTargetImpl implements ManagedTarget {
     /** (Re)defines the object classes; the content is kept. */
     void update(MirrorResourceXml definition) {
         resource.name(definition.name);
-        resource.define(definition.classes, definition.references, definition.referentialIntegrity,
+        resource.define(definition.classes, definition.references,
                 definition.caseInsensitiveNames);
         accountClasses = definition.accountClasses;
         otherClasses = definition.otherClasses;

@@ -19,16 +19,20 @@ public final class MirrorAttribute {
      * {@code ResourceOptions.store}), or null.
      */
     public final String storeExpression;
+    /** The Groovy expression that makes the value when an object is created without one, or null. */
+    public final String generateExpression;
     /** Or null: values compare as they are. */
     public final MatchingRule matchingRule;
 
     public MirrorAttribute(String name, Class<?> type, boolean multiValued, boolean readable, boolean creatable,
             boolean updatable) {
-        this(name, type, multiValued, readable, creatable, updatable, null, null, null);
+        this(name, type, multiValued, readable, creatable, updatable, null, null, null, null);
     }
 
     private MirrorAttribute(String name, Class<?> type, boolean multiValued, boolean readable, boolean creatable,
-            boolean updatable, String keySeparator, String storeExpression, MatchingRule matchingRule) {
+            boolean updatable, String keySeparator, String storeExpression, MatchingRule matchingRule,
+            String generateExpression) {
+        this.generateExpression = generateExpression;
         this.matchingRule = matchingRule;
         this.keySeparator = keySeparator;
         this.storeExpression = storeExpression;
@@ -42,17 +46,25 @@ public final class MirrorAttribute {
 
     /** This attribute, multi-valued, with one value per key (see {@link #keySeparator}). */
     public MirrorAttribute withKeySeparator(String separator) {
-        return new MirrorAttribute(name, type, true, readable, creatable, updatable, separator, null, matchingRule);
+        return new MirrorAttribute(name, type, true, readable, creatable, updatable, separator, null, matchingRule,
+                generateExpression);
     }
 
     /** This attribute, multi-valued, whose kept values the expression makes (see {@link #storeExpression}). */
     public MirrorAttribute withStoreExpression(String expression) {
-        return new MirrorAttribute(name, type, true, readable, creatable, updatable, null, expression, matchingRule);
+        return new MirrorAttribute(name, type, true, readable, creatable, updatable, null, expression, matchingRule,
+                generateExpression);
+    }
+
+    /** This attribute, made by the expression on create (see {@link #generateExpression}). */
+    public MirrorAttribute withGenerateExpression(String expression) {
+        return new MirrorAttribute(name, type, multiValued, readable, creatable, updatable, keySeparator,
+                storeExpression, matchingRule, expression);
     }
 
     public MirrorAttribute withMatchingRule(MatchingRule rule) {
         return new MirrorAttribute(name, type, multiValued, readable, creatable, updatable, keySeparator,
-                storeExpression, rule);
+                storeExpression, rule, generateExpression);
     }
 
     /** The key of the value, or null if the attribute has no keys or the value no separator. */

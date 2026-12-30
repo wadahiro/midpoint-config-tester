@@ -55,7 +55,7 @@ password inbound (`asIs`) gets the account's password where production does, and
 TargetSystem ldap = mp.importResource(new File(CONFIG, "resource-ldap.xml"),
         ResourceOptions.defaults()
                 .computed("memberOf", "groupOfNames", "member")   // computed by the target system
-                .referentialIntegrity()                           // renames and deletes keep references valid
+                .referentialIntegrity()                           // renames and deletes keep all references valid
                 .caseInsensitiveNames());                         // DNs match regardless of case (no stored schema)
 ldap.addAccount("uid=jdoe,ou=people,dc=example,dc=com", Map.of("cn", "John Doe"));
 ldap.attributeValues("uid=jdoe,ou=people,dc=example,dc=com", "memberOf");
@@ -126,7 +126,33 @@ read-only `groups`, types, multi-valued attributes). Without the identifier, `us
 midPoint never sets: midPoint fails the assignment ("No value attribute ... in shadow") and reads no membership, and
 a failed `memberOf` says to give the identifier. Give such a resource
 `referentialIntegrity()` (manifest: `referentialIntegrity: true`) too: a SCIM service removes a deleted user from its
-groups. Matching rules need not be given: midPoint compares the association's values by the association's own
+groups.
+
+**Attributes the target system makes** (the mirror only). A real system fills some attributes itself on create, which
+a mapping may then read (Active Directory's `objectSid`, `whenCreated`, a `uSNCreated`); the schema does not say
+which, so declare them, each with a Groovy expression:
+
+```yaml
+targets:
+  AD:
+    generated:
+      user:
+        objectSid: "\"S-1-5-21-1-2-3-${sequence}\""   # sequence: a number no other object got (not the same one every run)
+        whenCreated: "now.toString()"
+```
+
+(`ResourceOptions.generated(objectClass, attribute, expression)`). The expression gets `name`, `attributes`, `uid`,
+`now` and `sequence` and returns a value of the attribute's type in the stored schema (a `byte[]` where it says so);
+an attribute the class does not have is added as a read-only string. A value the create gives is kept. It runs on
+create only: give the objects a test starts with through `initialData` or the test's `add`, which create them too.
+
+**Renames and deletes of referred objects** (a member's DN changes). The mirror does what the association says the
+resource does. With `explicitReferentialIntegrity` false (the server keeps references valid, as Active Directory does)
+it rewrites and removes the values itself, since midPoint leaves them alone; no option is needed. Otherwise midPoint
+repairs them for its own renames and deletes, as in production, and a rename made by the test on the target system
+leaves them stale. `referentialIntegrity: true` keeps every association valid, for a server that does so although the
+definition does not say it; `referentialIntegrity: false` keeps none, to test stale values. midPoint reads the
+element only for `objectToSubject` associations, and so does the mirror. Matching rules need not be given: midPoint compares the association's values by the association's own
 `<matchingRule>`, not by the attributes' types. On 4.0, do not name the identifier `id` (4.0 cannot read back a shadow
 with an attribute named so).
 

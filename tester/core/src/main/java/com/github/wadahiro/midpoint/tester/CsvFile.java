@@ -38,4 +38,10 @@ public interface CsvFile {
 
     /** Replaces the whole file, header included (e.g. a sample export of the real source system). */
     void writeText(String text);
+
+    /**
+     * Removes the file, so that midPoint's next read of the resource fails as the connector does without it
+     * (a {@code ConfigurationException}: the file does not exist); {@link #writeText(String)} brings one back.
+     */
+    void delete();
 }

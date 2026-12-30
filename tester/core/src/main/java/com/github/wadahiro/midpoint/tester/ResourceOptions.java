@@ -37,7 +37,8 @@ public final class ResourceOptions {
     private final String namingAttribute;
     private final String identifier;
     private final List<Computed> computed;
-    private final boolean referentialIntegrity;
+    /** Null: as each association's definition says. */
+    private final Boolean referentialIntegrity;
     private final boolean caseInsensitiveNames;
     /** The real connector: null on the mirror. */
     private final Real realConnector;
@@ -53,12 +54,15 @@ public final class ResourceOptions {
     private final List<StoredValues> multiValued;
     /** The identifier of an object class, over {@link #identifier} ({@link #classIdentifier} by class). */
     private final java.util.Map<String, String> classIdentifier;
+    /** {objectClass, attribute, expression} of {@link #generated(String, String, String)}. */
+    private final List<String[]> generated;
 
     private ResourceOptions(String namingAttribute, String identifier, List<Computed> computed,
-            boolean referentialIntegrity, boolean caseInsensitiveNames, Real realConnector,
+            Boolean referentialIntegrity, boolean caseInsensitiveNames, Real realConnector,
             List<String[]> attributes, java.util.Map<String, String> classNaming, java.nio.file.Path schema,
             IssuedIdentifier identifierValue, List<StoredValues> multiValued,
-            java.util.Map<String, String> classIdentifier) {
+            java.util.Map<String, String> classIdentifier, List<String[]> generated) {
+        this.generated = Collections.unmodifiableList(generated);
         this.namingAttribute = namingAttribute;
         this.identifier = identifier;
         this.computed = Collections.unmodifiableList(computed);
@@ -74,14 +78,14 @@ public final class ResourceOptions {
     }
 
     public static ResourceOptions defaults() {
-        return new ResourceOptions(null, null, List.of(), false, false, null, List.of(), java.util.Map.of(), null,
-                null, List.of(), java.util.Map.of());
+        return new ResourceOptions(null, null, List.of(), null, false, null, List.of(), java.util.Map.of(), null,
+                null, List.of(), java.util.Map.of(), List.of());
     }
 
     /** Attribute that names objects on the resource, e.g. {@code "dn"} (a {@code ri:} attribute). */
     public ResourceOptions namingAttribute(String attribute) {
         return new ResourceOptions(attribute, identifier, computed, referentialIntegrity,
-                caseInsensitiveNames, realConnector, attributes, classNaming, schema, identifierValue, multiValued, classIdentifier);
+                caseInsensitiveNames, realConnector, attributes, classNaming, schema, identifierValue, multiValued, classIdentifier, generated);
     }
 
     /**
@@ -93,7 +97,7 @@ public final class ResourceOptions {
         java.util.Map<String, String> map = new java.util.LinkedHashMap<>(classNaming);
         map.put(localName(objectClass), localName(attribute));
         return new ResourceOptions(namingAttribute, identifier, computed, referentialIntegrity, caseInsensitiveNames,
-                realConnector, attributes, map, schema, identifierValue, multiValued, classIdentifier);
+                realConnector, attributes, map, schema, identifierValue, multiValued, classIdentifier, generated);
     }
 
     /**
@@ -105,7 +109,26 @@ public final class ResourceOptions {
      */
     public ResourceOptions schema(java.nio.file.Path file) {
         return new ResourceOptions(namingAttribute, identifier, computed, referentialIntegrity, caseInsensitiveNames,
-                realConnector, attributes, classNaming, file, identifierValue, multiValued, classIdentifier);
+                realConnector, attributes, classNaming, file, identifierValue, multiValued, classIdentifier, generated);
+    }
+
+    /**
+     * An attribute the target system makes when it creates an object of the class, such as Active Directory's
+     * {@code objectSid} or {@code whenCreated} (the mirror only): the Groovy expression gets {@code name},
+     * {@code attributes} (those the object is created with), {@code uid}, {@code now} and {@code sequence} (a number no
+     * other object got), and returns a value of the attribute's type, or a list for a multi-valued one. A value the
+     * create gives is kept. An attribute the class does not have is added, read only, as a string.
+     */
+    public ResourceOptions generated(String objectClass, String attribute, String expression) {
+        List<String[]> list = new java.util.ArrayList<>(generated);
+        list.add(new String[] { objectClass, attribute, expression });
+        return new ResourceOptions(namingAttribute, identifier, computed, referentialIntegrity, caseInsensitiveNames,
+                realConnector, attributes, classNaming, schema, identifierValue, multiValued, classIdentifier, list);
+    }
+
+    /** {objectClass, attribute, expression} of each {@link #generated(String, String, String)}. */
+    public List<String[]> generatedAttributes() {
+        return generated;
     }
 
     /** The file of {@link #schema(java.nio.file.Path)}, or null. */
@@ -122,7 +145,7 @@ public final class ResourceOptions {
     public ResourceOptions identifier(String attribute) {
         checkIdentifier(attribute);
         return new ResourceOptions(namingAttribute, attribute, computed, referentialIntegrity,
-                caseInsensitiveNames, realConnector, attributes, classNaming, schema, null, multiValued, classIdentifier);
+                caseInsensitiveNames, realConnector, attributes, classNaming, schema, null, multiValued, classIdentifier, generated);
     }
 
     /**
@@ -136,7 +159,7 @@ public final class ResourceOptions {
         java.util.Map<String, String> map = new java.util.LinkedHashMap<>(classIdentifier);
         map.put(localName(objectClass), localName(attribute));
         return new ResourceOptions(namingAttribute, identifier, computed, referentialIntegrity, caseInsensitiveNames,
-                realConnector, attributes, classNaming, schema, identifierValue, multiValued, map);
+                realConnector, attributes, classNaming, schema, identifierValue, multiValued, map, generated);
     }
 
     /**
@@ -160,7 +183,7 @@ public final class ResourceOptions {
         checkIdentifier(attribute);
         return new ResourceOptions(namingAttribute, attribute, computed, referentialIntegrity,
                 caseInsensitiveNames, realConnector, attributes, classNaming, schema,
-                new IssuedIdentifier(value, adoptExisting), multiValued, classIdentifier);
+                new IssuedIdentifier(value, adoptExisting), multiValued, classIdentifier, generated);
     }
 
     /** The expression of {@link #identifier(String, String, boolean)}, and whether a create adopts an existing one. */
@@ -208,17 +231,28 @@ public final class ResourceOptions {
         List<Computed> list = new ArrayList<>(computed);
         list.add(new Computed(attribute, sourceObjectClass, sourceAttribute));
         return new ResourceOptions(namingAttribute, identifier, list, referentialIntegrity,
-                caseInsensitiveNames, realConnector, attributes, classNaming, schema, identifierValue, multiValued, classIdentifier);
+                caseInsensitiveNames, realConnector, attributes, classNaming, schema, identifierValue, multiValued, classIdentifier, generated);
     }
 
     /**
-     * The target system keeps the references of the {@code schemaHandling} associations valid, like LDAP's refint
+     * The target system keeps the references of all the {@code schemaHandling} associations valid, like LDAP's refint
      * overlay, Active Directory or SCIM: renaming an object rewrites the values that refer to it by name, deleting it
-     * removes them. Off by default (a CSV file, for one, does not do this).
+     * removes them. Without this option, only those of the associations whose definition says the resource does it
+     * ({@code explicitReferentialIntegrity} false, which also keeps midPoint from repairing them); midPoint keeps the
+     * others valid itself for its own renames and deletes. Ask for it when the target system does it although the
+     * definition does not say so, and the test renames or deletes on the target system.
      */
     public ResourceOptions referentialIntegrity() {
-        return new ResourceOptions(namingAttribute, identifier, computed, true,
-                caseInsensitiveNames, realConnector, attributes, classNaming, schema, identifierValue, multiValued, classIdentifier);
+        return referentialIntegrity(true);
+    }
+
+    /**
+     * {@code true}: {@link #referentialIntegrity()}. {@code false}: the target system leaves every reference as it is,
+     * whatever the definition says.
+     */
+    public ResourceOptions referentialIntegrity(boolean keep) {
+        return new ResourceOptions(namingAttribute, identifier, computed, keep,
+                caseInsensitiveNames, realConnector, attributes, classNaming, schema, identifierValue, multiValued, classIdentifier, generated);
     }
 
     /**
@@ -230,7 +264,7 @@ public final class ResourceOptions {
      */
     public ResourceOptions caseInsensitiveNames() {
         return new ResourceOptions(namingAttribute, identifier, computed, referentialIntegrity, true,
-                realConnector, attributes, classNaming, schema, identifierValue, multiValued, classIdentifier);
+                realConnector, attributes, classNaming, schema, identifierValue, multiValued, classIdentifier, generated);
     }
 
     /**
@@ -246,7 +280,7 @@ public final class ResourceOptions {
      */
     public ResourceOptions realConnector() {
         return new ResourceOptions(namingAttribute, identifier, computed, referentialIntegrity, caseInsensitiveNames,
-                Real.STAND_IN, attributes, classNaming, schema, identifierValue, multiValued, classIdentifier);
+                Real.STAND_IN, attributes, classNaming, schema, identifierValue, multiValued, classIdentifier, generated);
     }
 
     /**
@@ -263,7 +297,7 @@ public final class ResourceOptions {
     public ResourceOptions realConnector(java.util.function.Supplier<RealSystem> system,
             java.util.Map<String, String> properties) {
         return new ResourceOptions(namingAttribute, identifier, computed, referentialIntegrity, caseInsensitiveNames,
-                new Real(system, properties), attributes, classNaming, schema, identifierValue, multiValued, classIdentifier);
+                new Real(system, properties), attributes, classNaming, schema, identifierValue, multiValued, classIdentifier, generated);
     }
 
     /**
@@ -322,7 +356,7 @@ public final class ResourceOptions {
         List<String[]> list = new ArrayList<>(attributes);
         list.add(new String[] { localName(objectClass), localName(attribute) });
         return new ResourceOptions(namingAttribute, identifier, computed, referentialIntegrity, caseInsensitiveNames,
-                realConnector, list, classNaming, schema, identifierValue, multiValued, classIdentifier);
+                realConnector, list, classNaming, schema, identifierValue, multiValued, classIdentifier, generated);
     }
 
     /** The {@link #attribute}s as {object class, attribute}. */
@@ -402,7 +436,7 @@ public final class ResourceOptions {
         }
         list.add(values);
         return new ResourceOptions(namingAttribute, identifier, computed, referentialIntegrity, caseInsensitiveNames,
-                realConnector, attributes, classNaming, schema, identifierValue, list, classIdentifier);
+                realConnector, attributes, classNaming, schema, identifierValue, list, classIdentifier, generated);
     }
 
     /** The attributes of {@link #multiValued}, {@link #keyedValues} and {@link #store}. */
@@ -440,8 +474,14 @@ public final class ResourceOptions {
         return computed;
     }
 
-    public boolean hasReferentialIntegrity() {
+    /** What {@link #referentialIntegrity(boolean)} asked for, or null: as each association's definition says. */
+    public Boolean referentialIntegrityAsked() {
         return referentialIntegrity;
+    }
+
+    /** Whether {@link #referentialIntegrity()} asked for all associations. */
+    public boolean hasReferentialIntegrity() {
+        return Boolean.TRUE.equals(referentialIntegrity);
     }
 
     public boolean hasCaseInsensitiveNames() {

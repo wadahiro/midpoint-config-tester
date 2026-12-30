@@ -376,6 +376,12 @@ public class MirrorConnector
             OperationOptions options) {
         ConnectorObjectBuilder builder = new ConnectorObjectBuilder();
         builder.setObjectClass(new ObjectClass(c.connIdName));
+        if (object.uid == null || object.uid.isBlank()) {
+            // ConnId has no object without an identifier: say which one, rather than "Uid value must not be blank!"
+            throw new IllegalArgumentException("The mirror cannot return an object of " + c.midPointName
+                    + " with an empty identifier (added with an empty key?; its name: '" + object.name + "'): ConnId"
+                    + " has no object without one, so the read fails here and no mapping sees the object");
+        }
         builder.setUid(object.uid);
         builder.setName(object.name);
         for (Map.Entry<String, List<Object>> e : resource.attributes(c, object).entrySet()) {

@@ -86,7 +86,7 @@ class StoredValuesTest {
         MirrorClass c = new MirrorClass("Connection", "Connection", null, null, false, false,
                 Map.of("parameters", parameters));
         MirrorResource resource = MirrorStore.getOrCreate(instance);
-        resource.define(List.of(change.apply(c)), List.of(), false, false);
+        resource.define(List.of(change.apply(c)), List.of(), false);
         MirrorConfiguration configuration = new MirrorConfiguration();
         configuration.setInstanceId(instance);
         MirrorConnector connector = new MirrorConnector();

@@ -422,7 +422,8 @@ public final class Manifest {
         String where = "targets." + resource;
         Map<String, Object> spec = map(value, where);
         check(spec, where + ".", Set.of("connector", "initialData", "schema", "namingAttribute", "identifier", "referentialIntegrity",
-                "caseInsensitiveNames", "computed", "attributes", "multiValued", "keyedValues", "store", "system",
+                "caseInsensitiveNames", "computed", "attributes", "multiValued", "keyedValues", "store", "generated",
+                "system",
                 "properties", "restore"));
         String connector = spec.get("connector") != null ? spec.get("connector").toString() : "mirror";
         if (!Set.of("mirror", "csv", "ldap", "real").contains(connector)) {
@@ -485,8 +486,9 @@ public final class Manifest {
         } else if (identifier != null) {
             options = options.identifier(identifier.toString());
         }
-        if (bool(spec.get("referentialIntegrity"), where + ".referentialIntegrity", false)) {
-            options = options.referentialIntegrity();
+        if (spec.get("referentialIntegrity") != null) {
+            options = options.referentialIntegrity(
+                    bool(spec.get("referentialIntegrity"), where + ".referentialIntegrity", false));
         }
         if (bool(spec.get("caseInsensitiveNames"), where + ".caseInsensitiveNames", false)) {
             options = options.caseInsensitiveNames();
@@ -536,6 +538,17 @@ public final class Manifest {
             for (Map.Entry<String, Object> e : map(spec.get("store"), where + ".store").entrySet()) {
                 for (Map.Entry<String, Object> a : map(e.getValue(), where + ".store." + e.getKey()).entrySet()) {
                     options = options.store(e.getKey(), a.getKey(), String.valueOf(a.getValue()));
+                }
+            }
+        }
+        if (spec.get("generated") != null) {
+            // { user: { objectSid: "<Groovy of name, attributes, uid, now, sequence>" } }
+            if (!"mirror".equals(connector)) {
+                throw invalid(where + ".generated: only with connector: mirror");
+            }
+            for (Map.Entry<String, Object> e : map(spec.get("generated"), where + ".generated").entrySet()) {
+                for (Map.Entry<String, Object> a : map(e.getValue(), where + ".generated." + e.getKey()).entrySet()) {
+                    options = options.generated(e.getKey(), a.getKey(), String.valueOf(a.getValue()));
                 }
             }
         }

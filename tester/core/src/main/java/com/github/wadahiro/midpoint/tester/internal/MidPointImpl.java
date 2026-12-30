@@ -358,7 +358,7 @@ final class MidPointImpl implements MidPoint {
             target = csv;
         } else {
             LdapTargetImpl ldap = existing instanceof LdapTargetImpl ? (LdapTargetImpl) existing
-                    : new LdapTargetImpl(resource, options.hasReferentialIntegrity());
+                    : new LdapTargetImpl(resource, options.referentialIntegrityAsked());
             xml = resource.transform(this::connectorOid, ldap.overrides(), java.util.Set.of("servers"),
                     LdapTargetImpl.BIND_PASSWORD, mirrorScriptsConnectorOid());
             target = ldap;

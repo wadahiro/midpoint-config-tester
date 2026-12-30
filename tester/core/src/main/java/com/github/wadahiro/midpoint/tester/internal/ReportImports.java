@@ -95,6 +95,24 @@ final class ReportImports {
         return null;
     }
 
+    /** The failed rows midPoint kept no result of, by its notes of them. */
+    static int rowErrorsHidden(OperationResultType result) {
+        if (result == null) {
+            return 0;
+        }
+        String operation = result.getOperation() != null ? result.getOperation() : "";
+        boolean row = operation.endsWith(".ItemProcessingGatekeeper.process");
+        // midPoint's note is of the rows' operation, or of the one that submits them
+        if ((row || operation.endsWith(".ProcessingCoordinator.submitItem")) && failed(result)
+                && result.getHiddenRecordsCount() != null && result.getHiddenRecordsCount() > 0) {
+            return result.getHiddenRecordsCount();
+        }
+        if (row) {
+            return 0;
+        }
+        return result.getPartialResults().stream().mapToInt(ReportImports::rowErrorsHidden).sum();
+    }
+
     /**
      * One entry for each failed item of the import task: the messages of the failed results of its processing, without
      * those another of them contains. midPoint gives each item a result of the gatekeeper's operation.
@@ -174,6 +192,7 @@ final class ReportImports {
             }
             return null;
         });
-        return new Reports.Import(run, run.oid(), status, message, rowErrors(task.getResult()), created, modified);
+        return new Reports.Import(run, run.oid(), status, message, rowErrors(task.getResult()),
+                rowErrorsHidden(task.getResult()), created, modified);
     }
 }

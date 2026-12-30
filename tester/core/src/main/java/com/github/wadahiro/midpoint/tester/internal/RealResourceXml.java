@@ -56,6 +56,8 @@ final class RealResourceXml {
     final List<String> accountAttributes;
     /** Local names of the association attributes of schemaHandling (e.g. {@code member}). */
     final Set<String> associationAttributes;
+    /** Those the definition says the resource keeps valid ({@code explicitReferentialIntegrity} false). */
+    final Set<String> resourceKeptAttributes = new LinkedHashSet<>();
     /** Local names of the object classes of the account object types, then of the others. */
     final List<String> accountClasses;
     final List<String> otherClasses;
@@ -137,7 +139,17 @@ final class RealResourceXml {
                 Element attribute = child(association, "associationAttribute");
                 if (attribute != null) {
                     associationAttributes.add(Xml.qname(attribute).getLocalPart());
+                    Element direction = child(association, "direction");
+                    if (ReferenceTypes.resourceKeepsValid(association) && (direction == null
+                            || "objectToSubject".equals(direction.getTextContent().trim()))) {
+                        resourceKeptAttributes.add(Xml.qname(attribute).getLocalPart());
+                    }
                 }
+            }
+        }
+        for (ReferenceTypes.ReferenceType r : ReferenceTypes.of(resource)) {
+            if (r.resourceKeepsValid) {
+                resourceKeptAttributes.add(r.holderAttribute.getLocalPart());
             }
         }
         otherClasses.removeAll(accountClasses);

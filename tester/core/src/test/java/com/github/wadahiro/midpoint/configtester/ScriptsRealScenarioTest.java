@@ -27,6 +27,15 @@ class ScriptsRealScenarioTest {
                 .codeContains("mkdir").failed()).isFalse();
     }
 
+    /** A missing source file fails the run as the real connector does; the next test has the file again. */
+    @Test
+    void aSourceWithoutItsFileFailsTheRun(MidPointConfigTester t) {
+        t.midpoint().csv("HR").delete();
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> t.task("Reconcile HR").run())
+                .hasMessageContaining("At least file with CSV header must exist");
+    }
+
     @Test
     void theyFailWhenTheTestSaysSo(MidPointConfigTester t) {
         t.target("LDAP").scriptsFail();

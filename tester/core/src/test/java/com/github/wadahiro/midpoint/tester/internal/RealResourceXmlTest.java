@@ -10,6 +10,27 @@ import org.w3c.dom.Element;
 class RealResourceXmlTest {
 
     @Test
+    void theServerKeepsTheAssociationsTheDefinitionLeavesToIt() {
+        RealResourceXml resource = RealResourceXml.parse(
+                "<resource xmlns='http://midpoint.evolveum.com/xml/ns/public/common/common-3' oid='1'"
+                + " xmlns:ri='http://midpoint.evolveum.com/xml/ns/public/resource/instance-3'><name>r</name>"
+                + "<connectorConfiguration><configurationProperties><host xmlns='http://midpoint.evolveum.com/xml/ns"
+                + "/public/connector/icf-1/bundle/com.evolveum.polygon.connector-ldap/com.evolveum.polygon.connector.ldap.LdapConnector'>h</host></configurationProperties></connectorConfiguration>"
+                + "<schemaHandling><objectType><kind>account</kind><objectClass>ri:inetOrgPerson</objectClass>"
+                + association("ri:member", "<explicitReferentialIntegrity>false</explicitReferentialIntegrity>")
+                + association("ri:owner", "")
+                + "</objectType></schemaHandling></resource>", "test");
+
+        assertThat(resource.associationAttributes).containsExactly("member", "owner");
+        assertThat(resource.resourceKeptAttributes).containsExactly("member");
+    }
+
+    private static String association(String attribute, String more) {
+        return "<association><ref>ri:g</ref><associationAttribute>" + attribute + "</associationAttribute>" + more
+                + "</association>";
+    }
+
+    @Test
     void aPropertysValueWithoutEvaluatingIt() {
         assertThat(RealResourceXml.propertyValue(property("<p> ; </p>"))).isEqualTo(";");
         assertThat(RealResourceXml.propertyValue(property("<p><expression><value>|</value></expression></p>")))

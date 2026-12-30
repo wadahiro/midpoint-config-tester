@@ -118,6 +118,17 @@ public final class MirrorClass {
                 uidAdoptsExisting, generatedConnIdUid, nameRule, uidRule);
     }
 
+    /** This class with the attribute, added read only if missing, made on create by the expression. */
+    public MirrorClass withGeneratedAttribute(String attribute, String expression) {
+        Map<String, MirrorAttribute> newAttributes = new LinkedHashMap<>(attributes);
+        MirrorAttribute declared = attributes.containsKey(attribute) ? attributes.get(attribute)
+                : new MirrorAttribute(attribute, String.class, false, true, false, false);
+        newAttributes.put(attribute, declared.withGenerateExpression(expression));
+        return new MirrorClass(midPointName, connIdName, namingAttribute, uidAttribute, activation, password,
+                validFrom, validTo, passwordReading, passwordReturnedByDefault, newAttributes, computed, uidValue,
+                uidAdoptsExisting, generatedConnIdUid, nameRule, uidRule);
+    }
+
     /**
      * This class with the attribute (which it must have) keeping one value per key (see
      * {@link MirrorAttribute#keySeparator}).

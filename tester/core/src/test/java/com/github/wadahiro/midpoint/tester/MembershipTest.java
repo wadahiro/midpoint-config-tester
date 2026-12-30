@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.File;
+import java.nio.file.Files;
 import java.util.Locale;
 import java.util.Map;
 
@@ -84,6 +85,88 @@ class MembershipTest {
         ldap.renameAccount(JDOE, JOHN);
 
         assertThat(ldap.groupValues(STAFF, "member")).containsExactly(JDOE);
+    }
+
+    /** The definition says nothing: midPoint keeps the members valid itself, as against a server that does not. */
+    @Test
+    void midPointKeepsMembersOfItsOwnRenamesValid(MidPointConfigTester t) {
+        MidPoint mp = t.midpoint();
+        TargetSystem ldap = ldapWithJdoe(mp, ResourceOptions.defaults());
+        mp.assign(UserType.class, "jdoe", STAFF_ROLE);
+
+        mp.modify(UserType.class, "jdoe", UserType.F_NAME, "jsmith");
+        String jsmith = "uid=jsmith,ou=people,dc=example,dc=com";
+
+        assertThat(ldap.accountNames()).containsExactly(jsmith);
+        assertThat(ldap.groupValues(STAFF, "member")).containsExactly(jsmith);
+    }
+
+    /**
+     * The definition says the server keeps members valid ({@code explicitReferentialIntegrity=false}, as for Active
+     * Directory), so midPoint leaves them alone: the target system keeps them, without a mirror option.
+     */
+    @Test
+    void membersOfAServerSideIntegrityAssociationStayValid(MidPointConfigTester t) throws Exception {
+        MidPoint mp = t.midpoint();
+        TargetSystem ldap = ldapWithJdoe(mp, serverKeepsMembers(mp), ResourceOptions.defaults());
+        mp.assign(UserType.class, "jdoe", STAFF_ROLE);
+
+        mp.modify(UserType.class, "jdoe", UserType.F_NAME, "jsmith");
+        String jsmith = "uid=jsmith,ou=people,dc=example,dc=com";
+        assertThat(ldap.accountNames()).containsExactly(jsmith);
+        assertThat(ldap.groupValues(STAFF, "member")).containsExactly(jsmith);
+
+        ldap.deleteAccount(jsmith);
+        assertThat(ldap.groupValues(STAFF, "member")).isEmpty();
+    }
+
+    /** Asked for stale values, the target system leaves them, whatever the definition says. */
+    @Test
+    void referentialIntegrityTurnedOffLeavesMembersStale(MidPointConfigTester t) throws Exception {
+        MidPoint mp = t.midpoint();
+        TargetSystem ldap = ldapWithJdoe(mp, serverKeepsMembers(mp),
+                ResourceOptions.defaults().referentialIntegrity(false));
+        mp.assign(UserType.class, "jdoe", STAFF_ROLE);
+
+        ldap.renameAccount(JDOE, JOHN);
+
+        assertThat(ldap.groupValues(STAFF, "member")).containsExactly(JDOE);
+    }
+
+    /** resource-ldap.xml, its association declaring that the server keeps the members valid. */
+    private static File serverKeepsMembers(MidPoint mp) throws Exception {
+        String xml = Files.readString(Fixtures.of(mp, new File(DIR, "resource-ldap.xml")).toPath());
+        String changed = xml.replace("</valueAttribute>", "</valueAttribute>"
+                + "<explicitReferentialIntegrity>false</explicitReferentialIntegrity>");
+        assertThat(changed).isNotEqualTo(xml);
+        File copy = File.createTempFile("resource-ldap-server-integrity", ".xml");
+        copy.deleteOnExit();
+        Files.writeString(copy.toPath(), changed);
+        return copy;
+    }
+
+    /** The server makes attributes of its own when an object is created, by midPoint or on the server. */
+    @Test
+    void attributesTheTargetSystemGenerates(MidPointConfigTester t) throws Exception {
+        MidPoint mp = t.midpoint();
+        TargetSystem ldap = ldapWithJdoe(mp, ResourceOptions.defaults()
+                .generated("inetOrgPerson", "objectSid", "\"S-1-5-21-1-${sequence}\"")
+                .generated("inetOrgPerson", "createdFor", "name.toUpperCase()"));
+
+        mp.assign(UserType.class, "jdoe", STAFF_ROLE);
+
+        assertThat((String) ldap.attribute(JDOE, "objectSid")).startsWith("S-1-5-21-1-");
+        // midPoint reads it, which is what a mapping gets
+        String shadowOid = mp.user("jdoe").getLinkRef().get(0).getOid();
+        String shadow = mp.prismContext().xmlSerializer().serialize(
+                mp.actor("administrator").get(ShadowType.class, shadowOid).value().asPrismObject());
+        assertThat(shadow).contains("objectSid").contains((String) ldap.attribute(JDOE, "objectSid"));
+        assertThat(ldap.attribute(JDOE, "createdFor")).isEqualTo(JDOE.toUpperCase(Locale.ROOT));
+        ldap.addAccount("uid=other,ou=people,dc=example,dc=com", Map.of());
+        assertThat((String) ldap.attribute("uid=other,ou=people,dc=example,dc=com", "objectSid"))
+                .startsWith("S-1-5-21-1-").isNotEqualTo(ldap.attribute(JDOE, "objectSid"));
+        ldap.addAccount("uid=given,ou=people,dc=example,dc=com", Map.of("objectSid", "S-1-1"));
+        assertThat(ldap.attribute("uid=given,ou=people,dc=example,dc=com", "objectSid")).isEqualTo("S-1-1");
     }
 
     @Test
@@ -284,7 +367,11 @@ class MembershipTest {
     }
 
     private static TargetSystem ldapWithJdoe(MidPoint mp, ResourceOptions options) {
-        TargetSystem ldap = mp.importResource(new File(DIR, "resource-ldap.xml"), options);
+        return ldapWithJdoe(mp, new File(DIR, "resource-ldap.xml"), options);
+    }
+
+    private static TargetSystem ldapWithJdoe(MidPoint mp, File resource, ResourceOptions options) {
+        TargetSystem ldap = mp.importResource(resource, options);
         ldap.addGroup(STAFF, Map.of("cn", "staff"));
         mp.importObject(new File(DIR, "role-ldap-staff.xml"));
         mp.addObjectXml("<user " + Fixtures.NS + "><name>jdoe</name><fullName>John Doe</fullName>"

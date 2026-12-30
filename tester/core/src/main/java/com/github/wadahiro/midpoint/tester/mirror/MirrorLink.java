@@ -15,7 +15,12 @@ public final class MirrorLink {
     /** Whether values are uids ({@code __UID__}) rather than names ({@code __NAME__}). */
     public final boolean byUid;
 
-    public MirrorLink(String holderClass, String holderAttribute, String valueClass, boolean byUid) {
+    /** Whether the target system rewrites and removes the values when the objects they refer to change. */
+    public final boolean keptValid;
+
+    public MirrorLink(String holderClass, String holderAttribute, String valueClass, boolean byUid,
+            boolean keptValid) {
+        this.keptValid = keptValid;
         this.holderClass = holderClass;
         this.holderAttribute = holderAttribute;
         this.valueClass = valueClass;

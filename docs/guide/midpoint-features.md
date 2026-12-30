@@ -130,7 +130,9 @@ when the task fails as a whole (e.g. a report whose direction is not `import`), 
 status but success. `message()` is the task's; `errors()` has one entry for each failed row, the messages of that row's
 result in the order midPoint processed the rows. midPoint records no row number, so a script whose failures a test must
 tell apart says which row it is in its message. midPoint summarizes the results of many rows: by default only the first
-ten failed rows have an entry. `created()` and `modified()` are the focus objects the import added or changed. The CSV format is
+ten failed rows have an entry, and `errorsHidden()` counts the others (`errors().size() + errorsHidden()` rows
+failed). The limit is midPoint's own, so a user sees the same: the system configuration's
+`internals/operationResultHandlingStrategy`. `created()` and `modified()` are the focus objects the import added or changed. The CSV format is
 the report's `fileFormat` (default: `;`, `"`, a header row).
 
 ## Activation and validity

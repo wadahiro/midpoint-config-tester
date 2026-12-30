@@ -1,6 +1,7 @@
 package com.github.wadahiro.midpoint.tester.mirror.connector;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -21,6 +22,7 @@ import org.junit.jupiter.api.Test;
 import com.github.wadahiro.midpoint.tester.mirror.MatchingRule;
 import com.github.wadahiro.midpoint.tester.mirror.MirrorAttribute;
 import com.github.wadahiro.midpoint.tester.mirror.MirrorClass;
+import com.github.wadahiro.midpoint.tester.mirror.MirrorObject;
 import com.github.wadahiro.midpoint.tester.mirror.MirrorResource;
 import com.github.wadahiro.midpoint.tester.mirror.MirrorStore;
 
@@ -59,6 +61,18 @@ class MatchingRuleTest {
         assertThat(search(connector, null).get(0).getAttributeByName("member")).isNull();
     }
 
+    @Test
+    void anObjectWithAnEmptyIdentifierIsExplained() {
+        MirrorConnector connector = connector("rules-blank");
+        MirrorResource resource = MirrorStore.getOrCreate("rules-blank");
+        MirrorObject object = new MirrorObject();
+        object.name = "";
+        resource.add(resource.byConnIdName(GROUP.getObjectClassValue()), object);
+
+        assertThatThrownBy(() -> search(connector, null)).isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("empty identifier");
+    }
+
     private static List<ConnectorObject> search(MirrorConnector connector, Filter filter) {
         List<ConnectorObject> found = new ArrayList<>();
         connector.executeQuery(GROUP, filter, found::add, null);
@@ -72,7 +86,7 @@ class MatchingRuleTest {
                 "info", new MirrorAttribute("info", String.class, false, true, true, true)))
                 .withIdentifierRules(MatchingRule.DISTINGUISHED_NAME, null);
         MirrorResource resource = MirrorStore.getOrCreate(instance);
-        resource.define(List.of(c), List.of(), false, false);
+        resource.define(List.of(c), List.of(), false);
         MirrorConfiguration configuration = new MirrorConfiguration();
         configuration.setInstanceId(instance);
         MirrorConnector connector = new MirrorConnector();

@@ -311,7 +311,9 @@ public final class Actor {
 
     /**
      * Whether the user may get the object by its OID ({@code #get} or {@code #read}): its details open, and the
-     * GUI's selection windows and references show it.
+     * GUI's selection windows and references show it. A {@code #get} without an object filter (midPoint's End user
+     * role has one for users) makes this true for every object: for "does not see others' objects" use
+     * {@link #canSearch} or {@link #canRead}.
      */
     public boolean canGet(ObjectRef object) {
         explainAuthorizations();

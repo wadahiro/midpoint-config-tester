@@ -82,7 +82,7 @@ public final class Reviews {
         List<Review> found = list();
         if (found.size() != expected) {
             throw new AssertionError("Expected " + expected + " open review(s) " + description + " in " + campaign
-                    + ", found " + found.size() + ": " + found + "; all open: " + all());
+                    + ", found " + found.size() + ": " + found + perReviewer(found) + "; all open: " + all());
         }
         return this;
     }
@@ -95,12 +95,20 @@ public final class Reviews {
         List<Review> found = list();
         if (found.size() != 1) {
             throw new AssertionError("Expected one open review " + description + " in " + campaign + ", found "
-                    + found.size() + ": " + found + "; all open: " + all());
+                    + found.size() + ": " + found + perReviewer(found) + "; all open: " + all());
         }
         return found.get(0);
     }
 
     // ---- helpers ----------------------------------------------------------------------------------------------
+
+    /** The hint for reviews that differ only by reviewer: each reviewer has one of their own. */
+    private static String perReviewer(List<Review> found) {
+        long items = found.stream().map(r -> r.user() + "/" + r.role()).distinct().count();
+        long reviewers = found.stream().map(Review::reviewers).distinct().count();
+        return found.size() > 1 && items == 1 && reviewers == found.size()
+                ? " (each reviewer has a review of their own: narrow with forReviewer(...))" : "";
+    }
 
     private Reviews and(BiPredicate<Certification.WorkItem, Certification.Case> more, String what) {
         return new Reviews(tester, campaign, filter.and(more), description.isEmpty() ? what : description + ", " + what);

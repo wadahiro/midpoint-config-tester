@@ -76,7 +76,7 @@ final class LdapTargetImpl implements ManagedTarget, RealTarget, LdapDirectory {
      */
     private boolean listening;
 
-    LdapTargetImpl(RealResourceXml resource, boolean referentialIntegrity) {
+    LdapTargetImpl(RealResourceXml resource, Boolean asked) {
         this.resourceOid = resource.oid;
         this.simulatedActivation = resource.simulatedActivation;
         this.baseDn = resource.property("baseContext", null);
@@ -97,8 +97,10 @@ final class LdapTargetImpl implements ManagedTarget, RealTarget, LdapDirectory {
             // a change log (cn=changelog, the root DSE's changeLog and change numbers): the LDAP connector's live
             // synchronization reads it (synchronizationStrategy auto or sunChangeLog)
             config.setMaxChangeLogEntries(CHANGE_LOG_ENTRIES);
-            if (referentialIntegrity && !resource.associationAttributes.isEmpty()) {
-                config.setReferentialIntegrityAttributes(resource.associationAttributes);
+            Set<String> kept = asked == null ? resource.resourceKeptAttributes
+                    : asked ? resource.associationAttributes : Set.of();
+            if (!kept.isEmpty()) {
+                config.setReferentialIntegrityAttributes(kept);
             }
             server = new InMemoryDirectoryServer(config);
             server.startListening();

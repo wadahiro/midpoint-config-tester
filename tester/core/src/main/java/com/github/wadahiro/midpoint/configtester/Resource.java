@@ -72,7 +72,8 @@ public final class Resource {
         Object id = r.attributes().get(naming);
         if (id == null) {
             throw new IllegalArgumentException("The row added to " + name + " has no value of its naming attribute "
-                    + naming + ": " + r.attributes().keySet());
+                    + naming + ": " + r.attributes().keySet() + ". For an empty key, add(\"\", attributes); midPoint"
+                    + " cannot read an object without an identifier, so it fails the read rather than reach a mapping");
         }
         Map<String, Object> attributes = new LinkedHashMap<>(r.attributes());
         attributes.remove(naming);

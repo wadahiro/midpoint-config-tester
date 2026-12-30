@@ -161,6 +161,16 @@ final class CsvTargetImpl implements ManagedTarget, RealTarget, CsvFile {
     }
 
     @Override
+    public void delete() {
+        Writes.count();
+        try {
+            Files.deleteIfExists(path);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    @Override
     public void writeText(String text) {
         Writes.count();
         try {

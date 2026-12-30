@@ -111,7 +111,7 @@ class GeneratedUidTest {
         MirrorClass c = new MirrorClass("AccountObjectClass", ObjectClass.ACCOUNT_NAME, null, null, false, false,
                 Map.of());
         MirrorResource resource = MirrorStore.getOrCreate(instance);
-        resource.define(List.of(change.apply(c)), List.of(), false, false);
+        resource.define(List.of(change.apply(c)), List.of(), false);
         MirrorConfiguration configuration = new MirrorConfiguration();
         configuration.setInstanceId(instance);
         MirrorConnector connector = new MirrorConnector();

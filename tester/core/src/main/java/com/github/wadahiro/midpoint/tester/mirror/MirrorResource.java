@@ -23,7 +23,6 @@ public final class MirrorResource {
     /** The references between objects (the associations). */
     private List<MirrorLink> references = List.of();
     /** Whether references are kept valid on rename and delete. */
-    private boolean referentialIntegrity;
     /** Whether names, and references by name, match regardless of case. */
     private boolean caseInsensitiveNames;
     /** Whether the scripts midPoint runs on the resource fail (as a communication error); undone by a reset. */
@@ -39,16 +38,13 @@ public final class MirrorResource {
     public static final class Snapshot {
         final Map<String, MirrorClass> classes;
         final List<MirrorLink> references;
-        final boolean referentialIntegrity;
         final boolean caseInsensitiveNames;
         final boolean scriptsFail;
         final Map<String, Map<String, MirrorObject>> objects;
 
-        Snapshot(Map<String, MirrorClass> classes, List<MirrorLink> references, boolean referentialIntegrity,
-                boolean caseInsensitiveNames, boolean scriptsFail, Map<String, Map<String, MirrorObject>> objects) {
+        Snapshot(Map<String, MirrorClass> classes, List<MirrorLink> references, boolean caseInsensitiveNames, boolean scriptsFail, Map<String, Map<String, MirrorObject>> objects) {
             this.classes = classes;
             this.references = references;
-            this.referentialIntegrity = referentialIntegrity;
             this.caseInsensitiveNames = caseInsensitiveNames;
             this.scriptsFail = scriptsFail;
             this.objects = objects;
@@ -66,13 +62,12 @@ public final class MirrorResource {
      * whether the target system keeps the references valid and matches names regardless of case.
      */
     public synchronized void define(List<MirrorClass> definitions, List<MirrorLink> references,
-            boolean referentialIntegrity, boolean caseInsensitiveNames) {
+            boolean caseInsensitiveNames) {
         for (MirrorClass c : definitions) {
             classes.put(c.connIdName, c);
             objects.computeIfAbsent(c.connIdName, k -> new LinkedHashMap<>());
         }
         this.references = List.copyOf(references);
-        this.referentialIntegrity = referentialIntegrity;
         this.caseInsensitiveNames = caseInsensitiveNames;
     }
 
@@ -155,6 +150,7 @@ public final class MirrorResource {
         if (objects.get(c.connIdName).containsKey(object.uid)) {
             throw new IllegalStateException("Object " + object.uid + " already exists");
         }
+        generate(c, object);
         objects.get(c.connIdName).put(object.uid, object);
         return object.uid;
     }
@@ -197,6 +193,55 @@ public final class MirrorResource {
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException("Groovy is not on the class path", e);
         }
+    }
+
+    /** The attributes the target system makes for an object created without them. */
+    private static void generate(MirrorClass c, MirrorObject object) {
+        for (MirrorAttribute attribute : c.attributes.values()) {
+            if (attribute.generateExpression == null || object.attributes.containsKey(attribute.name)) {
+                continue;
+            }
+            Map<String, Object> variables = new LinkedHashMap<>();
+            variables.put("name", object.name);
+            variables.put("attributes", new LinkedHashMap<>(object.attributes));
+            variables.put("uid", object.uid);
+            variables.put("now", java.time.Instant.now());
+            variables.put("sequence", TOKENS.incrementAndGet());
+            String failure = "The generated expression of " + c.midPointName + "/" + attribute.name + " failed for "
+                    + object.name;
+            Object made = evaluate(attribute.generateExpression, variables, failure);
+            List<Object> values = new ArrayList<>();
+            for (Object value : made instanceof java.util.Collection ? (java.util.Collection<?>) made
+                    : java.util.Collections.singletonList(made)) {
+                if (value != null) {
+                    values.add(typed(attribute, value, failure));
+                }
+            }
+            if (values.size() > 1 && !attribute.multiValued) {
+                throw new IllegalArgumentException(failure + ": " + values.size() + " values for a single-valued one");
+            }
+            if (!values.isEmpty()) {
+                object.attributes.put(attribute.name, values);
+            }
+        }
+    }
+
+    /** The value as the attribute's type has it: any text of a string, any whole number of a long or an int. */
+    private static Object typed(MirrorAttribute attribute, Object value, String failure) {
+        if (attribute.type == String.class && value instanceof CharSequence) {
+            return value.toString();
+        }
+        if ((attribute.type == Long.class || attribute.type == long.class) && value instanceof Number) {
+            return ((Number) value).longValue();
+        }
+        if ((attribute.type == Integer.class || attribute.type == int.class) && value instanceof Number) {
+            return ((Number) value).intValue();
+        }
+        if (attribute.type.isInstance(value)) {
+            return value;
+        }
+        throw new IllegalArgumentException(failure + ": the attribute takes " + attribute.type.getSimpleName()
+                + ", not " + value.getClass().getSimpleName() + " " + value);
     }
 
     /** The identifier the class's expression makes for the object being created. */
@@ -312,7 +357,7 @@ public final class MirrorResource {
             byUid.forEach((uid, o) -> objectsCopy.put(uid, o.copy()));
             copy.put(c, objectsCopy);
         });
-        return new Snapshot(new LinkedHashMap<>(classes), references, referentialIntegrity, caseInsensitiveNames,
+        return new Snapshot(new LinkedHashMap<>(classes), references, caseInsensitiveNames,
                 scriptsFail, copy);
     }
 
@@ -357,7 +402,6 @@ public final class MirrorResource {
         classes.clear();
         classes.putAll(snapshot.classes);
         references = snapshot.references;
-        referentialIntegrity = snapshot.referentialIntegrity;
         caseInsensitiveNames = snapshot.caseInsensitiveNames;
         scriptsFail = snapshot.scriptsFail;
         objects.clear();
@@ -447,11 +491,8 @@ public final class MirrorResource {
     /** The links kept valid when objects of the class are renamed or deleted. */
     private List<MirrorLink> linksTo(MirrorClass c) {
         List<MirrorLink> out = new ArrayList<>();
-        if (!referentialIntegrity) {
-            return out;
-        }
         for (MirrorLink link : references) {
-            if (link.valueClass.equals(c.connIdName)) {
+            if (link.keptValid && link.valueClass.equals(c.connIdName)) {
                 out.add(link);
             }
         }

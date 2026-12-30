@@ -73,9 +73,16 @@ public interface Reports {
         private final List<ObjectType> created;
         private final List<ObjectType> modified;
         private final List<String> errors;
+        private final int errorsHidden;
 
         public Import(Run run, String taskOid, OperationResultStatusType status, String message,
                 List<String> errors, List<ObjectType> created, List<ObjectType> modified) {
+            this(run, taskOid, status, message, errors, 0, created, modified);
+        }
+
+        public Import(Run run, String taskOid, OperationResultStatusType status, String message,
+                List<String> errors, int errorsHidden, List<ObjectType> created, List<ObjectType> modified) {
+            this.errorsHidden = errorsHidden;
             this.run = run;
             this.taskOid = taskOid;
             this.status = status;
@@ -107,11 +114,17 @@ public interface Reports {
         /**
          * What failed, row by row, in the order midPoint processed them: the messages of each failed row's result.
          * midPoint records no row number, so a test that must tell rows apart needs the script's messages to. midPoint
-         * summarizes the results of many rows: by default only the first ten failed rows have an entry. Empty when no
-         * row failed.
+         * summarizes the results of many rows: by default only the first ten failed rows have an entry
+         * ({@link #errorsHidden()} counts the others; the limit is the system configuration's
+         * {@code internals/operationResultHandlingStrategy}). Empty when no row failed.
          */
         public List<String> errors() {
             return errors;
+        }
+
+        /** The failed rows midPoint summarized away: {@code errors().size() + errorsHidden()} rows failed. */
+        public int errorsHidden() {
+            return errorsHidden;
         }
 
         /** Focus objects (users, roles, orgs, services...) the import added, as stored after it. */

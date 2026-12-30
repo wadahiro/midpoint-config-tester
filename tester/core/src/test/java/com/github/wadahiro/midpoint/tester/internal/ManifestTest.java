@@ -49,6 +49,18 @@ class ManifestTest {
     }
 
     @Test
+    void attributesTheTargetSystemGenerates() throws IOException {
+        Manifest m = read("config:\n  dirs: [objects]\ntargets:\n"
+                + "  AD: { generated: { user: { objectSid: \"'S-1-' + sequence\" } } }\n");
+
+        assertThat(m.targets.get("AD").options.generatedAttributes()).singleElement()
+                .satisfies(g -> assertThat(g).containsExactly("user", "objectSid", "'S-1-' + sequence"));
+        assertThatThrownBy(() -> read("config:\n  dirs: [objects]\ntargets:\n"
+                + "  HR: { connector: csv, generated: { user: { a: \"1\" } } }\n"))
+                .hasMessageContaining("only with connector: mirror");
+    }
+
+    @Test
     void attributesNamedByTheHeaderLineOfAFile() throws IOException {
         Files.writeString(dir.resolve("hr.tsv"), "\uFEFFempno\tfirst,name\t\"dept\"\n1\tJ\tSales\n");
         Files.writeString(dir.resolve("crm.csv"), "login|mail\n");
