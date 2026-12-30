@@ -98,6 +98,9 @@ public interface Access {
      */
     <O extends ObjectType> Answer<PrismObjectDefinition<O>> editDefinition(Class<O> type, String nameOrOid);
 
+    /** The object's definition with no authorization applied: every item its schema has. */
+    <O extends ObjectType> PrismObjectDefinition<O> schemaDefinition(Class<O> type, String nameOrOid);
+
     /** Executes the delta as the user; a denial or other failure is in the returned run (it does not throw). */
     Run execute(ObjectDelta<? extends ObjectType> delta);
 }

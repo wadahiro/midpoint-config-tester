@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
+import javax.xml.namespace.QName;
 
 import com.evolveum.midpoint.prism.Item;
 import com.evolveum.midpoint.prism.ItemDefinition;
@@ -12,7 +13,11 @@ import com.evolveum.midpoint.prism.PrismContainerDefinition;
 import com.evolveum.midpoint.prism.PrismContainerValue;
 import com.evolveum.midpoint.prism.PrismContext;
 import com.evolveum.midpoint.prism.PrismProperty;
+import com.evolveum.midpoint.prism.PrismReferenceDefinition;
+import com.evolveum.midpoint.schema.constants.SchemaConstants;
 import com.evolveum.midpoint.util.exception.SchemaException;
+import com.evolveum.midpoint.xml.ns._public.common.common_3.ObjectReferenceType;
+import com.github.wadahiro.midpoint.configtester.names.ObjectRef;
 import com.github.wadahiro.midpoint.tester.internal.ItemValues;
 
 /**
@@ -98,10 +103,30 @@ public final class Struct {
                         && !(values[i] instanceof PrismContainerValue)) {
                     throw new IllegalArgumentException(path + " is structured: give its values as Struct.of(...)");
                 }
-                out[i] = ItemValues.typed(prismContext, path, definition, values[i]);
+                out[i] = ItemValues.typed(prismContext, path, definition,
+                        definition instanceof PrismReferenceDefinition ? reference(path, values[i]) : values[i]);
             }
         }
         return out;
+    }
+
+    /** A focus of the scenario or a typed name as a reference value; anything else as it is. */
+    static Object reference(String path, Object value) {
+        String type;
+        String oid;
+        if (value instanceof Focus) {
+            type = ((Focus<?>) value).type.getSimpleName();
+            oid = ((Focus<?>) value).oid();
+        } else if (value instanceof ObjectRef) {
+            type = ((ObjectRef) value).type();
+            oid = ((ObjectRef) value).oid();
+            if (oid == null) {
+                throw new IllegalArgumentException(path + ": " + value + " has no OID; give t.user(name) or the like");
+            }
+        } else {
+            return value;
+        }
+        return new ObjectReferenceType().oid(oid).type(new QName(SchemaConstants.NS_C, type));
     }
 
     /**

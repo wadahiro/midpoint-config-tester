@@ -121,6 +121,8 @@ public abstract class ObjectForm {
 
     /** The items with the item's value: a collection is the values of a multi-valued item ({@link GuiForms.ValueRows}). */
     static Map<String, Object> with(Map<String, Object> items, String item, Object value) {
+        // a reference is chosen in its field's popup by the object's OID
+        value = Struct.reference(item, value);
         Map<String, Object> copy = new LinkedHashMap<>(items);
         copy.remove(item);
         copy.put(item, value instanceof java.util.Collection

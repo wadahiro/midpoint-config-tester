@@ -85,6 +85,18 @@
                     <necessity>sufficient</necessity>
                 </module>
             </sequence>
+            <!-- a second sequence of the user channel, signed in by its urlSuffix -->
+            <sequence>
+                <identifier>gui-second</identifier>
+                <channel>
+                    <channelId>http://midpoint.evolveum.com/xml/ns/public/common/channels-3#user</channelId>
+                    <urlSuffix>second</urlSuffix>
+                </channel>
+                <module>
+                    <identifier>loginForm</identifier>
+                    <necessity>sufficient</necessity>
+                </module>
+            </sequence>
             <sequence>
                 <identifier>password-link</identifier>
                 <channel>
@@ -107,6 +119,7 @@
         <credentials>
             <password>
                 <valuePolicyRef oid="10000000-0000-0000-0000-0000000d0004" type="ValuePolicyType"/>
+                <lockoutMaxFailedAttempts>3</lockoutMaxFailedAttempts>
             </password>
             <nonce>
                 <maxAge>PT24H</maxAge>

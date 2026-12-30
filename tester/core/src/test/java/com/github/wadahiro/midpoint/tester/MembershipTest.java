@@ -169,6 +169,17 @@ class MembershipTest {
         assertThat(ldap.attribute("uid=given,ou=people,dc=example,dc=com", "objectSid")).isEqualTo("S-1-1");
     }
 
+    /** A user with an account: the form passes the panels before activation's to fill it in. */
+    @Test
+    void theActivationOfAUserWithAnAccountIsFilledIn(MidPointConfigTester t) {
+        ldapWithJdoe(t.midpoint(), ResourceOptions.defaults());
+        t.midpoint().assign(UserType.class, "jdoe", STAFF_ROLE);
+
+        t.editForm(UserType.class, "jdoe").set("activation/validTo", "2030-04-01T09:00:00Z").submit().saves();
+
+        assertThat(t.midpoint().user("jdoe").getActivation().getValidTo()).isNotNull();
+    }
+
     @Test
     void ldapMatchesDnsRegardlessOfCase(MidPointConfigTester t) {
         MidPoint mp = t.midpoint();

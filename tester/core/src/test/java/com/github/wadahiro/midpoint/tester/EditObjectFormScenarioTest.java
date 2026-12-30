@@ -76,6 +76,29 @@ class EditObjectFormScenarioTest {
                 .hasMessageContaining("form-nobody may not open /admin/");
     }
 
+    /** A new object's form opens the Activation panel before anything is typed; an item no panel has is not one. */
+    @Test
+    void theActivationPanelOfANewObjectAndAnItemNoPanelHas(MidPointConfigTester t) {
+        t.newObjectForm(OrgType.class).set("activation/administrativeStatus", "disabled").set("name", "form-new-off")
+                .set("identifier", "CAT9").submit().saves();
+        assertThat(t.midpoint().find(OrgType.class, "form-new-off").getActivation().getAdministrativeStatus().value())
+                .isEqualTo("disabled");
+        EditObjectForm form = saved(t).set("activation/disableReason", "no");
+        assertThatThrownBy(form::submit).hasMessageContaining("Cannot fill in activation/disableReason:");
+    }
+
+    /** Activation has a panel of its own on the details page (4.4 and later): the form goes there, and saves once. */
+    @Test
+    void anItemOfAnotherPanelIsFilledIn(MidPointConfigTester t) {
+        saved(t).set("activation/administrativeStatus", "disabled").set("activation/validTo", "2030-04-01T09:00:00Z")
+                .set("identifier", "CAT7").submit().saves();
+
+        OrgType org = t.midpoint().find(OrgType.class, "cat1");
+        assertThat(org.getIdentifier()).isEqualTo("CAT7");
+        assertThat(org.getActivation().getAdministrativeStatus().value()).isEqualTo("disabled");
+        assertThat(org.getActivation().getValidTo()).isNotNull();
+    }
+
     @Test
     void anItemTheUserMayNotChangeHasNoField(MidPointConfigTester t) {
         saved(t);

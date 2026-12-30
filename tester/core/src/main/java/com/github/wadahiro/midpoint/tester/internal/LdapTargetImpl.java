@@ -97,8 +97,14 @@ final class LdapTargetImpl implements ManagedTarget, RealTarget, LdapDirectory {
             // a change log (cn=changelog, the root DSE's changeLog and change numbers): the LDAP connector's live
             // synchronization reads it (synchronizationStrategy auto or sunChangeLog)
             config.setMaxChangeLogEntries(CHANGE_LOG_ENTRIES);
-            Set<String> kept = asked == null ? resource.resourceKeptAttributes
-                    : asked ? resource.associationAttributes : Set.of();
+            // asked for all: the legacy associations', and those of the reference types that say so themselves
+            Set<String> kept = new java.util.LinkedHashSet<>();
+            if (asked == null || asked) {
+                kept.addAll(resource.resourceKeptAttributes);
+            }
+            if (Boolean.TRUE.equals(asked)) {
+                kept.addAll(resource.associationAttributes);
+            }
             if (!kept.isEmpty()) {
                 config.setReferentialIntegrityAttributes(kept);
             }

@@ -14,7 +14,8 @@ import com.github.wadahiro.midpoint.configtester.names.ObjectRef;
  * An object's form as the GUI shows it to a user ({@link Actor#form}): midPoint applies the user's authorizations to
  * the object's definition ({@code getEditObjectDefinition}, request phase), and the GUI hides the items the user may
  * not read and shows read-only those they may not change. Paths are without namespaces
- * ({@code activation/administrativeStatus}, {@code extension/hrId}).
+ * ({@code activation/administrativeStatus}, {@code extension/hrId}); a path the object's schema has no item of
+ * (a typo, a prefix, another type's extension item) fails, whatever is asked about it.
  *
  * <pre>{@code
  * Form form = s.actor(Users.HELPDESK).form(Users.JACK);
@@ -28,7 +29,11 @@ public final class Form {
     private final ObjectRef object;
     private final PrismObjectDefinition<?> definition;
 
-    Form(String user, ObjectRef object, PrismObjectDefinition<?> definition) {
+    /** Every item of the object's schema, whatever the user may do: a path of none of them is a mistake. */
+    private final PrismObjectDefinition<?> schema;
+
+    Form(String user, ObjectRef object, PrismObjectDefinition<?> definition, PrismObjectDefinition<?> schema) {
+        this.schema = schema;
         this.user = user;
         this.object = object;
         this.definition = definition;
@@ -101,14 +106,19 @@ public final class Form {
         return out;
     }
 
+    /** The item as the user's form has it, or null: hidden from them. An item of no schema fails. */
     private ItemDefinition<?> item(String path) {
-        if (definition == null) {
-            return null;
-        }
         List<Object> segments = new ArrayList<>();
         for (String segment : path.split("/")) {
             segments.add(new QName(segment));
         }
-        return definition.findItemDefinition(ItemPath.create(segments.toArray()));
+        ItemPath itemPath = ItemPath.create(segments.toArray());
+        ItemDefinition<?> item = definition == null ? null : definition.findItemDefinition(itemPath);
+        if (item == null && schema.findItemDefinition(itemPath) == null) {
+            throw new IllegalArgumentException("No item " + path + " in the schema of " + object + " ("
+                    + schema.getTypeName().getLocalPart() + "): paths are without namespace prefixes"
+                    + " (extension/hrId)");
+        }
+        return item;
     }
 }

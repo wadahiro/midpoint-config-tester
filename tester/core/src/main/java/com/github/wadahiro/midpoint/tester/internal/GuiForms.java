@@ -469,8 +469,11 @@ public interface GuiForms {
         public final boolean accepted;
         public final String redirect;
         public final String failure;
+        /** The class of the refusal's exception (simple name), or null. */
+        public final String failureType;
 
-        public SignedIn(boolean accepted, String redirect, String failure) {
+        public SignedIn(boolean accepted, String redirect, String failure, String failureType) {
+            this.failureType = failureType;
             this.accepted = accepted;
             this.redirect = redirect;
             this.failure = failure;

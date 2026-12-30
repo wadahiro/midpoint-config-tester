@@ -50,6 +50,21 @@ class FocusWriteScenarioTest {
     }
 
     @Test
+    void aReferenceItemTakesAFocusOrItsRef(MidPointConfigTester t) {
+        t.user("boss").add();
+        t.user("jdoe").add();
+        t.org("Unit").add(o -> o.set("extension/contact", t.user("boss")));
+
+        t.org("Unit").hasItem("extension/contact", t.user("boss")).hasItem("extension/contact", t.user("boss").ref())
+                .hasItem("extension/contact", t.user("boss").oid());
+        assertThat(t.user("boss").ref().oid()).isEqualTo(t.user("boss").oid());
+        assertThat(t.user("boss").ref().name()).isEqualTo("boss");
+
+        t.org("Unit").modify(m -> m.set("extension/contact", t.user("jdoe").ref()));
+        t.org("Unit").hasItem("extension/contact", t.user("jdoe"));
+    }
+
+    @Test
     void extensionItemsAreReadAsTheirTypes(MidPointConfigTester t) {
         t.user("jdoe").add(u -> u.set("extension/headcount", "5").set(UserExtension.SITE, "Prague")
                 .set("extension/vip", "true").set("extension/since", "2030-04-01T09:00:00+09:00")

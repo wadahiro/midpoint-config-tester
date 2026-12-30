@@ -8,6 +8,8 @@ final class BrowserLogin {
     final String redirect;
     /** Why it was refused, or null. */
     final String failure;
+    /** The class of the refusal's exception (simple name), or null. */
+    String failureType;
     /** The status of the page it is sent to, 0: none requested. */
     final int pageStatus;
 

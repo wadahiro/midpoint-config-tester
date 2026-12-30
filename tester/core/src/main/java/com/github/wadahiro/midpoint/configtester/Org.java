@@ -76,4 +76,9 @@ public final class Org extends AbstractRole<Org> {
         }
         return this;
     }
+
+    @Override
+    public OrgRef ref() {
+        return (OrgRef) super.ref();
+    }
 }

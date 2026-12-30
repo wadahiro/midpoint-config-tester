@@ -1181,7 +1181,7 @@ final class GuiFormsImpl implements GuiForms {
     @Override
     public SignedIn signIn(String user, String password, String urlSuffix) {
         BrowserLogin login = mp.rest().signIn(user, password, urlSuffix);
-        return new SignedIn(login.authentication != null, login.redirect, login.failure);
+        return new SignedIn(login.authentication != null, login.redirect, login.failure, login.failureType);
     }
 
     @Override
@@ -1409,6 +1409,19 @@ final class GuiFormsImpl implements GuiForms {
      */
     private Field typeInto(WicketTester tester, Class<? extends ObjectType> type, String item, Object value,
             boolean filling) {
+        boolean reference = definition(type, item) instanceof PrismReferenceDefinition;
+        if (value instanceof ObjectReferenceType) {
+            if (!reference) {
+                throw new AssertionError("Cannot fill in " + item + ": it is no reference, so it takes no object");
+            }
+            return choose(tester, item, (ObjectReferenceType) value,
+                    definition(type, item).isMultiValue(), filling);
+        }
+        if (reference && value instanceof GuiForms.ValueRows) {
+            throw new AssertionError("Cannot fill in " + item + ": set chooses one object of a reference; several"
+                    + " values, add and remove are not supported (change it through the model,"
+                    + " t.actor(user).modify(...))");
+        }
         refuse(type, item);
         if (value instanceof GuiForms.ValueRows) {
             return typeValues(tester, item, (GuiForms.ValueRows) value);
@@ -1416,8 +1429,8 @@ final class GuiFormsImpl implements GuiForms {
         Found found = shown(tester, item);
         if (found.input == null) {
             String absent = found.panel == null
-                    ? "the page shows no field of " + item + " (not an item the user may see or add, or on another"
-                            + " panel of the page)"
+                    ? "the page shows no field of " + item + " (not an item the user may see or add, or of a panel"
+                            + " set does not open)"
                     : readOnly(item, found.wrapper);
             if (filling) {
                 throw new AssertionError("Cannot fill in " + item + ": " + absent);
@@ -1425,6 +1438,104 @@ final class GuiFormsImpl implements GuiForms {
             return new Field(found.wrapper != null && LINE.validated(found.wrapper), List.of(), absent);
         }
         return new Field(LINE.validated(found.wrapper), enter(tester, item, found.input, value), null);
+    }
+
+    /**
+     * The object chosen in the reference field's popup, as a user does it: the field's button, then the object's name
+     * in the list the popup shows (what the user's search finds, within the item's target types and filter), paged to
+     * when it is not on the first page. A multi-valued item only while it holds no other value: the popup of its first
+     * field replaces that field's value.
+     */
+    private Field choose(WicketTester tester, String item, ObjectReferenceType ref, boolean multiValued,
+            boolean filling) {
+        Found found = shown(tester, item);
+        Component chooser = found.panel instanceof MarkupContainer
+                ? AssignmentTabs.first((MarkupContainer) found.panel, "ValueChoosePanel", true) : null;
+        Component open = chooser != null ? chooser.get("textWrapper:edit") : null;
+        if (open == null || !open.isVisibleInHierarchy() || !open.isEnabledInHierarchy()) {
+            String absent = found.panel == null ? "the page shows no field of " + item : "the page shows no button to"
+                    + " choose " + item + " (a read-only field)";
+            if (filling) {
+                throw new AssertionError("Cannot fill in " + item + ": " + absent);
+            }
+            return new Field(found.wrapper != null && LINE.validated(found.wrapper), List.of(), absent);
+        }
+        List<Object> before = referenced(found.wrapper);
+        if (multiValued && before.stream().anyMatch(oid -> !ref.getOid().equals(oid))) {
+            throw new AssertionError("Cannot fill in " + item + ": it is multi-valued and holds " + before + ", and"
+                    + " set chooses one object of a reference (change it through the model,"
+                    + " t.actor(user).modify(...))");
+        }
+        AssignmentTabs.click(tester, open);
+        Component popup = AssignmentTabs.first(tester.getLastRenderedPage(), "ObjectBrowserPanel", true);
+        if (popup == null) {
+            throw new AssertionError("Cannot fill in " + item + ": its button opened no list to choose from");
+        }
+        List<String> listed = new ArrayList<>();
+        Component link = rowLink(popup, ref.getOid(), listed);
+        // the later pages of the list, up to a bound no search of a test reaches
+        for (int page = 1; link == null && page < 100; page++) {
+            List<Component> next = AssignmentTabs.visible((MarkupContainer) popup,
+                    c -> c.getId().equals("nextLink") && c.isEnabledInHierarchy());
+            if (next.isEmpty()) {
+                break;
+            }
+            AssignmentTabs.click(tester, next.get(0));
+            popup = AssignmentTabs.first(tester.getLastRenderedPage(), "ObjectBrowserPanel", true);
+            link = rowLink(popup, ref.getOid(), listed);
+        }
+        if (link == null) {
+            throw new AssertionError("Cannot fill in " + item + ": the list to choose from has no object of OID "
+                    + ref.getOid() + " (the user's search does not find it, or it is of another type or filtered"
+                    + " out); it lists " + listed);
+        }
+        AssignmentTabs.click(tester, link);
+        Found after = shown(tester, item);
+        // the object is chosen when a value of the item's wrapper refers to it: the Save takes it from there
+        List<Object> held = referenced(after.wrapper);
+        if (!held.contains(ref.getOid())) {
+            throw new AssertionError("Chose " + ref.getOid() + " for " + item + ", but its field holds " + held);
+        }
+        return new Field(LINE.validated(after.wrapper), List.of(), null);
+    }
+
+    /** The OIDs the values of a reference item's wrapper refer to. */
+    private static List<Object> referenced(Object wrapper) {
+        List<Object> out = new ArrayList<>();
+        Object values = AssignmentTabs.call(wrapper, "getValues");
+        if (values instanceof List) {
+            for (Object value : (List<?>) values) {
+                Object oid = AssignmentTabs.call(AssignmentTabs.call(value, "getRealValue"), "getOid");
+                if (oid != null) {
+                    out.add(oid);
+                }
+            }
+        }
+        return out;
+    }
+
+    /** The link of the popup's row showing the object of the OID, or null; the names of the rows into listed. */
+    private static Component rowLink(Component popup, String oid, List<String> listed) {
+        Component[] link = new Component[1];
+        ((MarkupContainer) popup).visitChildren(org.apache.wicket.markup.repeater.Item.class, (row, visit) -> {
+            Object object = row.getDefaultModelObject();
+            Object bean = AssignmentTabs.call(object, "getValue");
+            Object shown = bean != null ? bean : object;
+            Object rowOid = AssignmentTabs.call(shown, "getOid");
+            if (rowOid == null) {
+                return;
+            }
+            listed.add(String.valueOf(AssignmentTabs.call(shown, "getName")));
+            if (rowOid.equals(oid)) {
+                List<Component> links = AssignmentTabs.visible((MarkupContainer) row,
+                        c -> c instanceof org.apache.wicket.markup.html.link.AbstractLink && c.isEnabledInHierarchy());
+                if (!links.isEmpty()) {
+                    link[0] = links.get(0);
+                    visit.stop();
+                }
+            }
+        });
+        return link[0];
     }
 
     /**
@@ -1436,8 +1547,8 @@ final class GuiFormsImpl implements GuiForms {
         ItemDefinition<?> definition = definition(type, item);
         if (definition instanceof PrismReferenceDefinition) {
             throw new AssertionError("Cannot fill in " + item + ": it is a reference, whose field the GUI sets by the"
-                    + " object chosen in its chooser popup (ValueChoosePanel), which set does not drive; change it"
-                    + " through the model instead (t.actor(user).modify(focus, m -> m.set(\"" + item + "\", ...)))");
+                    + " object chosen in its chooser popup (ValueChoosePanel): give set the object itself (t.user(name),"
+                    + " t.org(name), or a ref()), or change it through the model (t.actor(user).modify(...))");
         }
         if (definition != null && ProtectedStringType.COMPLEX_TYPE.equals(definition.getTypeName())) {
             throw new AssertionError("Cannot fill in " + item + ": it is a protected string (a password), which the"
@@ -1516,8 +1627,35 @@ final class GuiFormsImpl implements GuiForms {
         return page.getClass().getSimpleName() + exception + " (the log has its stack trace)";
     }
 
-    /** The item's panel as the page shows it, "show empty fields" pressed when the page does not show it. */
+    /**
+     * The item's panel: as the page shows it, else on the panel of its details navigation named after the item's
+     * container (activation/validTo: activation, a panel of its own), else on the basic one (back from such a panel),
+     * opened as a user opens it. The page keeps one
+     * object for its panels and one Save.
+     */
     private static Found shown(WicketTester tester, String item) {
+        Found found = shownHere(tester, item);
+        if (found.input != null || found.panel != null) {
+            return found;
+        }
+        List<String> panels = AssignmentTabs.navigationPanels(tester.getLastRenderedPage());
+        int slash = item.indexOf('/');
+        String container = slash < 0 ? "" : item.substring(0, slash);
+        String panel = panels.contains(container) ? container : "basic";
+        if (!panels.contains(panel)) {
+            return found;
+        }
+        Class<?> page = tester.getLastRenderedPage().getClass();
+        boolean opened = AssignmentTabs.navigate(tester, panel, null);
+        if (tester.getLastRenderedPage().getClass() != page) {
+            throw new AssertionError("Cannot fill in " + item + ": opening the panel " + panel + " ended on "
+                    + tester.getLastRenderedPage().getClass().getSimpleName());
+        }
+        return opened ? shownHere(tester, item) : found;
+    }
+
+    /** The item's panel as the panel shown has it, "show empty fields" pressed when it does not show it. */
+    private static Found shownHere(WicketTester tester, String item) {
         Page page = tester.getLastRenderedPage();
         Found found = find(page, item);
         if (found.input == null && found.panel == null) {
@@ -1782,7 +1920,7 @@ final class GuiFormsImpl implements GuiForms {
         Found found = shown(tester, item);
         if (found.panel == null) {
             throw new AssertionError("Cannot fill in " + item + ": the page shows no field of " + item + " (not an"
-                    + " item the user may see or add, or on another panel of the page)");
+                    + " item the user may see or add, or of a panel set does not open)");
         }
         boolean multi = LINE.multiValue(found.wrapper);
         FormComponent<?> shownInput = found.input;

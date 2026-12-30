@@ -20,6 +20,7 @@ import com.evolveum.midpoint.xml.ns._public.common.common_3.UserType;
 import com.evolveum.prism.xml.ns._public.types_3.ItemPathType;
 import com.github.wadahiro.midpoint.configtester.names.ObjectRef;
 import com.github.wadahiro.midpoint.configtester.names.UserRef;
+import com.github.wadahiro.midpoint.tester.Access;
 import com.github.wadahiro.midpoint.tester.Answer;
 import com.github.wadahiro.midpoint.tester.CompiledAuthorization;
 import com.github.wadahiro.midpoint.tester.GuiPages;
@@ -565,9 +566,9 @@ public final class Actor {
     /** The form the GUI shows the user for the object: what it shows and what it lets them change. */
     public Form form(ObjectRef object) {
         explainAuthorizations();
-        Answer<? extends PrismObjectDefinition<?>> definition = tester.midpoint().actor(name)
-                .editDefinition(typeOf(object), key(object));
-        return new Form(name, object, definition.value());
+        Access access = tester.midpoint().actor(name);
+        Answer<? extends PrismObjectDefinition<?>> definition = access.editDefinition(typeOf(object), key(object));
+        return new Form(name, object, definition.value(), access.schemaDefinition(typeOf(object), key(object)));
     }
 
     /**

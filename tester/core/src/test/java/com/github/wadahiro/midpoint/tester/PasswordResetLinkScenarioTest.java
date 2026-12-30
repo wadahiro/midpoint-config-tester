@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 
 import com.github.wadahiro.midpoint.configtester.MidPointConfigTest;
 import com.github.wadahiro.midpoint.configtester.MidPointConfigTester;
+import com.github.wadahiro.midpoint.configtester.SignIn;
 import com.github.wadahiro.midpoint.configtester.ResetPasswordPage;
 
 /**
@@ -47,6 +48,36 @@ class PasswordResetLinkScenarioTest {
         t.signIn("jdoe", PASSWORD).succeeds();
         t.signIn("jdoe", "Wrong.pass-12345").fails();
         assertThat(t.signIn("jdoe", PASSWORD).asksPostAuthentication()).isFalse();
+    }
+
+    @Test
+    void aRefusalSaysWhy(MidPointConfigTester t) {
+        if (!setUp(t)) {
+            return;
+        }
+        t.openPasswordResetLink(LINK).newPassword(PASSWORD).submit().saves();
+
+        t.signIn("jdoe", "Wrong.pass-12345").failsWith(SignIn.Refusal.BAD_CREDENTIALS);
+        t.signIn("nobody", PASSWORD).failsWith(SignIn.Refusal.UNKNOWN_USER);
+        // the policy locks out after three failures; one is made above
+        t.signIn("jdoe", "Wrong.pass-12345").fails();
+        t.signIn("jdoe", "Wrong.pass-12345").fails();
+        t.signIn("jdoe", PASSWORD).failsWith(SignIn.Refusal.LOCKED);
+        assertThatThrownBy(() -> t.signIn("jdoe", PASSWORD).failsWith(SignIn.Refusal.BAD_CREDENTIALS))
+                .hasMessageContaining("LOCKED");
+    }
+
+    @Test
+    void aSuffixOfNoSequenceFails(MidPointConfigTester t) {
+        if (!setUp(t)) {
+            return;
+        }
+        t.openPasswordResetLink(LINK).newPassword(PASSWORD).submit().saves();
+
+        t.signIn("jdoe", PASSWORD, "default").succeeds();
+        t.signIn("jdoe", PASSWORD, "second").succeeds();
+        assertThatThrownBy(() -> t.signIn("jdoe", PASSWORD, "no-such-suffix"))
+                .hasMessageContaining("No authentication sequence has urlSuffix 'no-such-suffix'");
     }
 
     @Test

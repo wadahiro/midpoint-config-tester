@@ -9,6 +9,7 @@ import com.evolveum.midpoint.xml.ns._public.common.common_3.FocusType;
 import com.evolveum.midpoint.xml.ns._public.common.common_3.ObjectReferenceType;
 import com.github.wadahiro.midpoint.configtester.names.AssignableRef;
 import com.github.wadahiro.midpoint.configtester.names.ItemRef;
+import com.github.wadahiro.midpoint.configtester.names.ObjectRef;
 import com.github.wadahiro.midpoint.configtester.names.ResourceRef;
 
 /**
@@ -67,6 +68,16 @@ public abstract class Focus<SELF extends Focus<SELF>> {
     /** Adds the focus midPoint names ({@link MidPointConfigTester#addOrg}...) and gives its OID. */
     static String addNameless(MidPointConfigTester tester, NewFocus<?, ?> spec) {
         return tester.deployment().api().addObject(spec.build()).oid();
+    }
+
+    /**
+     * The focus as a reference value, with its name and OID as midPoint has them now: for a reference item
+     * ({@code set("extension/contact", t.user("boss").ref())}, which takes the focus itself too) or where a typed
+     * name is asked for ({@code actor.canGet(t.org("Sales").ref())}).
+     */
+    public ObjectRef ref() {
+        FocusType focus = existing();
+        return ObjectRef.of(type.getSimpleName(), focus.getName().getOrig(), focus.getOid());
     }
 
     /** The focus's OID as midPoint has it now: the one it was added with, or generated. */

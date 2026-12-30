@@ -380,7 +380,8 @@ public class MirrorConnector
             // ConnId has no object without an identifier: say which one, rather than "Uid value must not be blank!"
             throw new IllegalArgumentException("The mirror cannot return an object of " + c.midPointName
                     + " with an empty identifier (added with an empty key?; its name: '" + object.name + "'): ConnId"
-                    + " has no object without one, so the read fails here and no mapping sees the object");
+                    + " has no object without one, so the read fails here and no mapping sees the object (a CSV source with"
+                    + " connector: csv fails as the real connector does)");
         }
         builder.setUid(object.uid);
         builder.setName(object.name);

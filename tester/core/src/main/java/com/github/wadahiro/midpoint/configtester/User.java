@@ -1,5 +1,6 @@
 package com.github.wadahiro.midpoint.configtester;
 
+import com.github.wadahiro.midpoint.configtester.names.UserRef;
 import com.evolveum.midpoint.xml.ns._public.common.common_3.UserType;
 
 /**
@@ -46,4 +47,9 @@ public final class User extends Focus<User> {
         return (UserType) super.asObject();
     }
 
+
+    @Override
+    public UserRef ref() {
+        return (UserRef) super.ref();
+    }
 }

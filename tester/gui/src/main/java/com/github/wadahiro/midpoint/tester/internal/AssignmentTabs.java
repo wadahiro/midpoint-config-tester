@@ -47,6 +47,23 @@ final class AssignmentTabs {
         return true;
     }
 
+    /** The identifiers of the details navigation's panels the page shows, in its order; none without a navigation. */
+    static List<String> navigationPanels(Page page) {
+        List<String> out = new ArrayList<>();
+        MarkupContainer navigation = (MarkupContainer) first(page, "DetailsNavigationPanel", false);
+        MarkupContainer menu = navigation == null ? null : (MarkupContainer) navigation.get("menu");
+        if (menu != null) {
+            for (Component child : menu) {
+                ListItem<?> item = (ListItem<?>) child;
+                String identifier = identifier(item.getModelObject());
+                if (identifier != null && item.determineVisibility() && item.isVisibleInHierarchy()) {
+                    out.add(identifier);
+                }
+            }
+        }
+        return out;
+    }
+
     /** The top navigation's item of the panel's identifier, or null. */
     private static ListItem<?> navigationItem(Page page, String identifier) {
         MarkupContainer navigation = (MarkupContainer) first(page, "DetailsNavigationPanel", false);

@@ -138,12 +138,12 @@ targets:
     generated:
       user:
         objectSid: "\"S-1-5-21-1-2-3-${sequence}\""   # sequence: a number no other object got (not the same one every run)
-        whenCreated: "now.toString()"
 ```
 
 (`ResourceOptions.generated(objectClass, attribute, expression)`). The expression gets `name`, `attributes`, `uid`,
 `now` and `sequence` and returns a value of the attribute's type in the stored schema (a `byte[]` where it says so);
-an attribute the class does not have is added as a read-only string. A value the create gives is kept. It runs on
+an attribute the class does not have is added as a read-only string. A value the create gives is kept. `now` is the real time (an `Instant`, not moved by `t.clock()`): a dateTime attribute of the schema takes
+`now.atZone(java.time.ZoneOffset.UTC)`. It runs on
 create only: give the objects a test starts with through `initialData` or the test's `add`, which create them too.
 
 **Renames and deletes of referred objects** (a member's DN changes). The mirror does what the association says the
@@ -151,7 +151,9 @@ resource does. With `explicitReferentialIntegrity` false (the server keeps refer
 it rewrites and removes the values itself, since midPoint leaves them alone; no option is needed. Otherwise midPoint
 repairs them for its own renames and deletes, as in production, and a rename made by the test on the target system
 leaves them stale. `referentialIntegrity: true` keeps every association valid, for a server that does so although the
-definition does not say it; `referentialIntegrity: false` keeps none, to test stale values. midPoint reads the
+definition does not say it; `referentialIntegrity: false` keeps none, to test stale values. The mirror takes the
+definition's word: where it says false and the real server does not keep references valid, a test passes and
+production leaves them stale (`referentialIntegrity: false` shows what midPoint alone does). midPoint reads the
 element only for `objectToSubject` associations, and so does the mirror. Matching rules need not be given: midPoint compares the association's values by the association's own
 `<matchingRule>`, not by the attributes' types. On 4.0, do not name the identifier `id` (4.0 cannot read back a shadow
 with an attribute named so).

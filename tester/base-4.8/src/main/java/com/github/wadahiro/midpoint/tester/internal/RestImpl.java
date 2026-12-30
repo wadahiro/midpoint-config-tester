@@ -150,6 +150,12 @@ final class RestImpl {
         Object started = stored instanceof SecurityContext ? ((SecurityContext) stored).getAuthentication() : null;
         List<String> modules = new ArrayList<>();
         if (started instanceof MidpointAuthentication) {
+            // midPoint starts the GUI's default sequence for a suffix no sequence has: a mistyped one would pass
+            String actual = ((MidpointAuthentication) started).getSequence().getChannel().getUrlSuffix();
+            if (!"default".equals(urlSuffix) && !urlSuffix.equals(actual)) {
+                throw new AssertionError("No authentication sequence has urlSuffix '" + urlSuffix + "' (midPoint"
+                        + " would sign in at the default one, of urlSuffix '" + actual + "')");
+            }
             for (AuthModule<?> module : ((MidpointAuthentication) started).getAuthModules()) {
                 ModuleAuthentication authentication = module.getBaseModuleAuthentication();
                 String type = authentication.getModuleTypeName();
@@ -159,7 +165,9 @@ final class RestImpl {
                 modules.add(type);
             }
         }
-        throw new AssertionError("The authentication sequence of urlSuffix '" + urlSuffix + "' has no login form to"
+        String suffix = started instanceof MidpointAuthentication
+                ? ((MidpointAuthentication) started).getSequence().getChannel().getUrlSuffix() : urlSuffix;
+        throw new AssertionError("The authentication sequence of urlSuffix '" + suffix + "' has no login form to"
                 + " sign in at (its modules: " + modules + ")");
     }
 
@@ -210,9 +218,11 @@ final class RestImpl {
             return new BrowserLogin(authentication, redirect, null, redirect == null ? 0 : status(redirect, session));
         }
         Object failure = session.getAttribute("SPRING_SECURITY_LAST_EXCEPTION");
-        return new BrowserLogin(null, response.getRedirectedUrl(), failure instanceof Exception
+        BrowserLogin refused = new BrowserLogin(null, response.getRedirectedUrl(), failure instanceof Exception
                 ? ((Exception) failure).getMessage()
                 : "status " + response.getStatus() + ", redirect " + response.getRedirectedUrl(), 0);
+        refused.failureType = failure != null ? failure.getClass().getSimpleName() : null;
+        return refused;
     }
 
     RestExchange perform(String method, String path, Map<String, List<String>> headers, String contentType,

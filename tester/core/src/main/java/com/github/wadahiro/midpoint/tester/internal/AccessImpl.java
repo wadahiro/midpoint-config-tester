@@ -189,6 +189,13 @@ final class AccessImpl implements Access {
     }
 
     @Override
+    public <O extends ObjectType> PrismObjectDefinition<O> schemaDefinition(Class<O> type, String nameOrOid) {
+        @SuppressWarnings("unchecked")
+        PrismObject<O> object = (PrismObject<O>) mp.existing(type, nameOrOid).asPrismObject();
+        return object.getDefinition();
+    }
+
+    @Override
     public <O extends ObjectType> Answer<PrismObjectDefinition<O>> editDefinition(Class<O> type, String nameOrOid) {
         O existing = mp.existing(type, nameOrOid);
         String oid = existing.getOid();

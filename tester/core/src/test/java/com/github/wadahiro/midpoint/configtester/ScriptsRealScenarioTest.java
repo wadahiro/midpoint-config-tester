@@ -36,6 +36,16 @@ class ScriptsRealScenarioTest {
                 .hasMessageContaining("At least file with CSV header must exist");
     }
 
+    /** An empty unique column, which the real connector does not read either. */
+    @Test
+    void aRowWithoutItsKeyFailsTheRun(MidPointConfigTester t) {
+        t.midpoint().csv("HR").addRow(java.util.Map.of("empno", "", "firstName", "Blank"));
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> t.task("Reconcile HR").run())
+                // 4.11's connector names the column; before, ConnId's missing identifier
+                .hasMessageMatching("(?s).*(must contain a 'Uid'|unique attribute 'empno' is empty).*");
+    }
+
     @Test
     void theyFailWhenTheTestSaysSo(MidPointConfigTester t) {
         t.target("LDAP").scriptsFail();

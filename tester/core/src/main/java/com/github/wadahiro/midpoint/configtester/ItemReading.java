@@ -70,6 +70,12 @@ final class ItemReading {
         }
         boolean structured = definition instanceof PrismContainerDefinition
                 && ((PrismContainerDefinition<?>) definition).getCompileTimeClass() == null;
+        if (definition instanceof com.evolveum.midpoint.prism.PrismReferenceDefinition) {
+            // references compare by OID: a focus or a typed name stands for it
+            return java.util.Arrays.stream(expected)
+                    .flatMap(v -> v instanceof Collection ? ((Collection<?>) v).stream() : java.util.stream.Stream.of(v))
+                    .map(v -> Struct.reference(path, v)).toArray();
+        }
         if (!(definition instanceof PrismPropertyDefinition) && !structured) {
             return expected;
         }

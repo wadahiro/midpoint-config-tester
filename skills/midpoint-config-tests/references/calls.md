@@ -3,13 +3,15 @@
 From section 5 of the skill (`SKILL.md`): sources, users, focuses, GUI actors, mails, audit and the rest. The task rules (outcomes, `runDue()`) are in `SKILL.md`.
 
   - sources and targets: `t.source(r).add(name, attrs)`, `.modify`, `.delete`; `t.reconcile(r)` (every account, and the deleted ones); `t.importAccount(r, name)` (one account: no task, faster; use it when the test changed or added known accounts and deleted none; the default account type; `t.importFromResource(r, kind, intent, name)` for an entitlement, a generic object or another intent, with intent null for the kind's default); `t.target(r).account(n)`
+  - what the target system makes on create (`objectSid`): `targets.<r>.generated.<objectClass>.<attribute>` (a Groovy expression); a missing source file needs `connector: csv` and `t.midpoint().csv(r).delete()`
   - users: `t.user(n).exists().hasItem(path, v).hasAssignment(r).hasAccountOn(r).isEnabled()/isDisabled()/isArchived()`;
     `values(path)` for extension items; `hasAssignment(r)` is the default relation, a manager's
     `hasAssignment(r, SchemaConstants.ORG_MANAGER)`; an assignment with a validity:
     `assign(r, a -> a.validTo(end))` (also in `request().assign` and `modify(m -> m.assign(...))`)
   - focuses by name or OID: `t.org(name).add(...)` for a name the test gives and midPoint keeps; a focus an object
     template names (or renames): `val org = t.addOrg { ... }` (`addUser`, `addRole`, `addService`), then `org` and
-    `org.oid()` where a name goes, never the name it was added with
+    `org.oid()` where a name goes, never the name it was added with; `org.ref()` where a typed name goes; a reference
+    item takes the focus itself (`m.set("extension/owner", org)`)
   - refusals: `t.expectFailure { ... }.isPolicyViolation()` / `.isNotAuthorized()` / `.isAlreadyExists()`, claims;
     the message the GUI shows (a constraint's `presentation/message`, translated): `.userMessage("ja")`, with the
     deployment's `midpoint.home/localization` given as the manifest's `config.localization`
@@ -92,7 +94,7 @@ From section 5 of the skill (`SKILL.md`): sources, users, focuses, GUI actors, m
     `.patch(path, json)`; `status()`, `body()`, `json()`, `effects()`; through midPoint's authentication and authorizations
     (the system configuration must reference a security policy), not `callAs`
   - a mailed password reset or invitation link, and the login form (4.8+): `t.openPasswordResetLink(link)
-    .newPassword(p).submit().saves()` (`.refused()`; a link works once), `t.signIn(user, p).succeeds()` / `.fails()`,
+    .newPassword(p).submit().saves()` (`.refused()`; a link works once), `t.signIn(user, p).succeeds()` / `.fails()` / `.failsWith(SignIn.Refusal.LOCKED)`,
     `.postAuthentication().set(item, value).submit().saves()`
     (`https://github.com/wadahiro/midpoint-config-tester/blob/main/docs/guide/gui-and-authorizations.md`)
   - a custom endpoint of the deployment (a server the tester cannot host): `t.midpoint().createBean(ServiceClass.class)`

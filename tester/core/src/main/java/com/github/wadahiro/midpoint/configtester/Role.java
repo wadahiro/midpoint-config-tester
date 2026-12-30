@@ -1,5 +1,6 @@
 package com.github.wadahiro.midpoint.configtester;
 
+import com.github.wadahiro.midpoint.configtester.names.RoleRef;
 import com.evolveum.midpoint.xml.ns._public.common.common_3.RoleType;
 
 /** A role of the scenario by name ({@link MidPointConfigTester#role}), read anew by every call. */
@@ -32,5 +33,10 @@ public final class Role extends AbstractRole<Role> {
     @Override
     public RoleType asObject() {
         return (RoleType) super.asObject();
+    }
+
+    @Override
+    public RoleRef ref() {
+        return (RoleRef) super.ref();
     }
 }

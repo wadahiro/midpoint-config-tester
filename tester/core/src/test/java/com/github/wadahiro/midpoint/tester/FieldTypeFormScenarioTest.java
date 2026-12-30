@@ -214,11 +214,49 @@ class FieldTypeFormScenarioTest {
         EditObjectForm form = form(t, TYPIST);
         assertThatThrownBy(() -> form.set("extension/contact", "form-contact-2").submit())
                 .hasMessageContaining("Cannot fill in extension/contact: it is a reference")
-                .hasMessageContaining("chooser popup (ValueChoosePanel), which set does not drive")
+                .hasMessageContaining("chooser popup (ValueChoosePanel): give set the object itself")
                 .hasMessageContaining("modify(");
         assertThatThrownBy(() -> t.editForm(OrgType.class, UNIT).set("parentOrgRef", "form-typed-unit").submit())
                 .hasMessageContaining("Cannot fill in parentOrgRef: it is a reference");
         assertThat(t.org(UNIT).values("extension/contact")).containsExactly("10000000-0000-0000-0000-0000000f0602");
+    }
+
+    /** Given the object itself, the field's popup chooses it, as the user picks it in the list. */
+    @Test
+    void aReferenceIsChosenInItsPopup(MidPointConfigTester t) {
+        form(t, null).set("extension/contact", t.user(TYPIST)).submit().saves();
+        t.org(UNIT).hasItem("extension/contact", t.user(TYPIST));
+
+        t.actor(TYPIST).editForm(OrgType.class, UNIT).set("extension/contact", t.user("form-contact-2").ref())
+                .submit().saves();
+        t.org(UNIT).hasItem("extension/contact", t.user("form-contact-2"));
+
+        t.newObjectForm(OrgType.class).set("name", "form-typed-unit-3").set("extension/contact", t.user(TYPIST))
+                .submit().saves();
+        t.org("form-typed-unit-3").hasItem("extension/contact", t.user(TYPIST));
+
+        // the popup lists what the field takes (users): an org is none of them
+        EditObjectForm form = t.editForm(OrgType.class, UNIT);
+        assertThatThrownBy(() -> form.set("extension/contact", t.org("form-typed-unit-3")).submit())
+                .hasMessageContaining("the list to choose from has no object of OID");
+        assertThatThrownBy(() -> t.editForm(OrgType.class, UNIT)
+                .set("extension/contact", java.util.List.of(t.user(TYPIST))).submit())
+                .hasMessageContaining("set chooses one object of a reference");
+        assertThatThrownBy(() -> t.editForm(OrgType.class, UNIT).set("displayName", t.user(TYPIST)).submit())
+                .hasMessageContaining("it is no reference");
+    }
+
+    /** The popup shows 20 rows a page: an object of a later page is paged to, as a user does. */
+    @Test
+    void aReferenceOfALaterPageOfThePopupIsChosen(MidPointConfigTester t) {
+        form(t, null);
+        for (int i = 10; i < 55; i++) {
+            t.midpoint().addObjectXml("<user " + Fixtures.NS + "><name>popup-" + i + "</name></user>");
+        }
+
+        t.editForm(OrgType.class, UNIT).set("extension/contact", t.user("popup-54")).submit().saves();
+
+        t.org(UNIT).hasItem("extension/contact", t.user("popup-54"));
     }
 
     @Test

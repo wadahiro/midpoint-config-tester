@@ -308,6 +308,10 @@ assertThat(form.canRead("emailAddress")).isTrue();
 - `form(object)` is the object's definition as the GUI's form gets it (`getEditObjectDefinition`, request phase):
   `canRead(path)`, `canModify(path)`, and the top-level `readableItems()` and `modifiableItems()`; `opens()` is false
   when the user may not read the object at all.
+  A path reaches into containers (`canModify("extension/site")`), where an item authorization shows. A path the
+  object's schema has no item of (a typo, a prefix, another type's extension item) throws `IllegalArgumentException`:
+  only an item that exists and is not the user's to read or change is false. An object template's `limitations/access` (and the
+  archetype's) shapes the form as well, and does not limit a change through the model (`actor.modify`).
 - The "+" of a role's, org's or service's members panel: what it offers is configuration, what a user sees and
   creates with it is theirs.
   - `t.org(x).newMemberOffers()` (`t.role(x)`, `t.service(x)`) are its buttons as the administrator reads the
@@ -445,17 +449,18 @@ assertThat(form.canRead("emailAddress")).isTrue();
   | string, PolyString (`name`, `displayName`), multi-line text (`description`) | text field, text area | any value as its text; a PolyString or PolyStringType as its orig; `null` empties it | |
   | `xsd:int`, `xsd:long` | text field | a number or its text (`42`, `"42"`), typed as the field's converter shows it | a fraction (`its field takes a whole number`); a text the field does not read is the field's message (`rejects(item)`) |
   | `xsd:double` | text field (4.8 and later) | a number or its text | 4.0 and 4.4 have no field of `xsd:double` (`the line's GUI has no field of its type`) |
-  | `xsd:dateTime` (an extension date, 4.0's `activation/validTo`) | 4.8 and later a date-time picker's text field, 4.0 and 4.4 a date field with hours and minutes (`DateInput`) | a `java.util.Date`, `Instant`, `ZonedDateTime`, `OffsetDateTime`, `XMLGregorianCalendar`, `Calendar`, a `LocalDateTime` / `LocalDate` (in the JVM's time zone) or the ISO text of one; typed in the field's pattern in the JVM's time zone, so the stored instant is the one set, whatever its zone; `null` clears it | a time with seconds (`takes a time to the minute, without seconds; pass ...`): the field has none; a value of another type |
+  | `xsd:dateTime` (an extension date, `activation/validTo`) | 4.8 and later a date-time picker's text field, 4.0 and 4.4 a date field with hours and minutes (`DateInput`) | a `java.util.Date`, `Instant`, `ZonedDateTime`, `OffsetDateTime`, `XMLGregorianCalendar`, `Calendar`, a `LocalDateTime` / `LocalDate` (in the JVM's time zone) or the ISO text of one; typed in the field's pattern in the JVM's time zone, so the stored instant is the one set, whatever its zone; `null` clears it | a time with seconds (`takes a time to the minute, without seconds; pass ...`): the field has none; a value of another type |
   | `xsd:duration` | text field (`DurationPanel`) | a `javax.xml.datatype.Duration`, a `java.time.Duration` or the ISO text (`"P2D"`) | a text the field does not read is its message; on 4.0 and 4.4 Save opens the GUI's error page (`Saving opened the GUI's error page PageError: java.lang.IllegalArgumentException: soon`) |
   | boolean | three-state drop-down | `true`, `false` (or `"true"`, `"false"`); `null` its undefined choice, which clears the item | a value no choice has, naming the choices |
   | enumeration | drop-down | its XML value (`"enabled"`), its name or the text the drop-down shows | as a boolean's |
   | `xsd:QName` | drop-down of the object types (`DropDownChoicePanelFactory`: any QName item) | an object type's QName, its local name (`"UserType"`) or the text shown (`"User"`) | any other value; a stored value no choice has fails the Save (the GUI's error page) |
   | string of a lookup table (`valueEnumerationRef`) | autocomplete text field | a row's key (`"south"`) or its label (`"South wing"`): the key is stored | |
-  | reference (`parentOrgRef`, an extension reference) | the chosen object's name and a chooser popup (`ValueChoosePanel`) | | always (`it is a reference, whose field the GUI sets by the object chosen in its chooser popup`): change it through the model, `t.actor(user).modify(...)` |
+  | reference (an extension reference, `parentOrgRef` where the page shows its field) | the chosen object's name and a chooser popup (`ValueChoosePanel`) | the object itself (`t.user(name)`, `t.org(name)`, a `ref()`): the popup is opened and the object picked in its list (paged to), so it must be one the user's search finds | a text or `null` (`it is a reference`); an object the popup does not list (another type than the one it shows first, or filtered out), naming what it lists; several objects, `add`/`remove`, or a multi-valued reference that holds another value; a read-only field |
   | protected string (`credentials/password/value`) | the GUI's own password panel | | always (`it is a protected string (a password)`): `t.actor(user).modify(user) { it.password("...") }`, or the user's own credentials page, `t.actor(user).selfCredentials()` |
 
-  An item on another panel of the page than the one it opens on (4.4 and later: `activation`, the credentials) has no
-  field (`the page shows no field of activation/validTo`). A drop-down field takes the value as the choice a user
+  An item the panel shown has no field of is looked for on the panel of the details navigation named after its
+  container, opened as a user clicks it (4.4 and later: `activation/*` is on the Activation panel); one Save saves what
+  was typed on both. An item of neither is looked for on the Basic panel; no other panel is opened. A drop-down field takes the value as the choice a user
   picks: a value no choice has fails the form, naming the choices (`its field has no choice maybe; its choices: [true
   (...), false (...)]`, with the texts the drop-down shows). A multi-valued item takes several values in one form, as a user enters them in its value rows:
   `.set(item, listOf(a, b))` makes its values exactly these (the rows of the other values removed by their remove
@@ -688,8 +693,13 @@ t.signIn("jdoe", "New.pass-12345").postAuthentication()
   them (a `proposed` user needs `proposed` in the lifecycle state model).
 - On 4.9 and later a password the reset page refuses ends in the GUI's error page instead of the policy's messages
   (`PageResetPassword` cannot render the result there), so assert `rejects()`, not a message.
-- `signIn(user, password, urlSuffix)` signs in at another sequence than `default`. A login in front of midPoint (a
-  proxy's header, SSO) is not this.
+- `signIn(user, password)` signs in at the GUI's default sequence; `signIn(user, password, urlSuffix)` at the sequence
+  of that `urlSuffix`, and fails when no sequence has it (midPoint itself would use the default one). A sequence
+  without a login form or LDAP module fails, naming its modules. A login in front of midPoint (a proxy's header, SSO)
+  is not this.
+- Why a login was refused: `.failsWith(SignIn.Refusal.LOCKED)`, or `refusal()`: `BAD_CREDENTIALS`, `UNKNOWN_USER`
+  (the login page shows the same text as for a wrong password), `LOCKED` (also with the right password), `DISABLED`
+  (also a user who may not log in), `CREDENTIALS_EXPIRED`, `NO_CREDENTIALS`, `OTHER`.
 
 ## Changes and deletions as a user
 

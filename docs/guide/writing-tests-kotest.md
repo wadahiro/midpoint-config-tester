@@ -67,6 +67,18 @@ class CampaignSpec : MidPointConfigSpec({
   them, and so do all the tests of a `steps` container, which continue each other. Kotest's own
   `-Dkotest.filter.tests` matches the whole path, containers included, so a pattern for one test skips its container.
 
+**Handles.** `t.addUser { }` (and `addRole`, `addOrg`, `addService`) returns the focus itself, for one an object
+template names: keep it, no lookup by name is needed.
+
+```kotlin
+val unit = t.addOrg { it.set("extension/address", Struct.of("street", "Main", "city", "Prague")) }  // a structured item
+unit.name()                                              // the name midPoint has now
+t.user("jdoe").modify { it.assign(unit.ref()) }          // where a typed name is asked for
+t.role("Auditor").modify { it.set("extension/owner", unit) }   // a reference item takes the focus
+t.user("jdoe").values("roleMembershipRef")               // the OIDs of the memberships
+t.role("Auditor").hasMember("jdoe")                      // or ask the role
+```
+
 Rows of a source feed are tests: Kotest's `withData` in a container makes one test per row, each from the container's
 prefix. Examples with `John Doe, Sales, 2020-04-01` never meet what production feeds hold; give a
 feed's scenario rows such as these:
