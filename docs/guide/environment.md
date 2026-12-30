@@ -142,9 +142,26 @@ targets:
 
 (`ResourceOptions.generated(objectClass, attribute, expression)`). The expression gets `name`, `attributes`, `uid`,
 `now` and `sequence` and returns a value of the attribute's type in the stored schema (a `byte[]` where it says so);
-an attribute the class does not have is added as a read-only string. A value the create gives is kept. `now` is the real time (an `Instant`, not moved by `t.clock()`): a dateTime attribute of the schema takes
+an attribute the class does not have is added as a read-only string. A value the create gives is kept. `now` is the time as `t.clock()` has it (an `Instant`): a dateTime attribute of the schema takes
 `now.atZone(java.time.ZoneOffset.UTC)`. It runs on
 create only: give the objects a test starts with through `initialData` or the test's `add`, which create them too.
+
+**LDAP and Active Directory.** A mirror of a resource of the LDAP or AD connector makes what the directory makes,
+with nothing to declare, for the object classes whose schema has the attribute: `objectSid`
+(`S-1-5-21-…-<RID>`), `objectGUID` (unless it identifies the objects), `whenCreated` (as `t.clock()` has it) and
+`uSNCreated`, in the type the schema declares (text, or the binary SID). Each test starts from the same numbers. A
+value the create gives is kept, and `generated` wins: an expression returning `null` leaves the attribute out.
+`createTimestamp` too, and on create and on every change `modifyTimestamp`, `whenChanged` and `uSNChanged`. Another
+connector's resource gets none. A reference the system rewrites or removes itself (a member renamed or deleted) does
+not move the holder's times or `uSNChanged`, as OpenLDAP's referential integrity does not. A time only differs when the clock moved between two changes (`t.clock()`).
+
+**What the target system makes of a change** (a modification time or a version of any resource):
+`ResourceOptions.updated(objectClass, attribute, expression)`, in the manifest
+`updated: { User: { version: "values ? ((values[0] as int) + 1).toString() : '1'" } }`. It runs on create and after
+each operation that left the object other than it was: midPoint's, the test's on the target system, and references
+the system itself rewrites. An operation that changes nothing is no change. A value the operation writes is kept.
+Besides what `generated` gets, the expression has `values` (the attribute's values so far), `created` and `changed`
+(the names of the attributes the operation changed). An attribute is under `generated` or `updated`, not both.
 
 **Renames and deletes of referred objects** (a member's DN changes). The mirror does what the association says the
 resource does. With `explicitReferentialIntegrity` false (the server keeps references valid, as Active Directory does)

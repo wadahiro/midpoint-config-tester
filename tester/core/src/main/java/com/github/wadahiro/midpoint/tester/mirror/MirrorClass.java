@@ -2,6 +2,7 @@ package com.github.wadahiro.midpoint.tester.mirror;
 
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -116,6 +117,32 @@ public final class MirrorClass {
         return new MirrorClass(midPointName, connIdName, namingAttribute, uidAttribute, activation, password,
                 validFrom, validTo, passwordReading, passwordReturnedByDefault, newAttributes, computed, uidValue,
                 uidAdoptsExisting, generatedConnIdUid, nameRule, uidRule);
+    }
+
+    /**
+     * This class as an LDAP directory's (Active Directory's too): of the attributes it has, those the directory makes are made when
+     * nothing else gives them; not the one that names or identifies the objects.
+     */
+    public MirrorClass withDirectoryAttributes() {
+        Map<String, MirrorAttribute> newAttributes = new LinkedHashMap<>(attributes);
+        for (String attribute : List.of("objectSid", "objectGUID", "whenCreated", "uSNCreated", "createTimestamp",
+                "whenChanged", "uSNChanged", "modifyTimestamp")) {
+            if (attributes.containsKey(attribute) && !attribute.equals(namingAttribute)
+                    && !attribute.equals(uidAttribute)) {
+                newAttributes.put(attribute, attributes.get(attribute).asMadeByDirectory());
+            }
+        }
+        return new MirrorClass(midPointName, connIdName, namingAttribute, uidAttribute, activation, password,
+                validFrom, validTo, passwordReading, passwordReturnedByDefault, newAttributes, computed, uidValue,
+                uidAdoptsExisting, generatedConnIdUid, nameRule, uidRule);
+    }
+
+    /**
+     * This class with the attribute, added read only if missing, made on create and on every change by the expression.
+     */
+    public MirrorClass withUpdatedAttribute(String attribute, String expression) {
+        MirrorClass added = withGeneratedAttribute(attribute, null);
+        return added.withAttribute(attribute, a -> a.withUpdateExpression(expression));
     }
 
     /** This class with the attribute, added read only if missing, made on create by the expression. */

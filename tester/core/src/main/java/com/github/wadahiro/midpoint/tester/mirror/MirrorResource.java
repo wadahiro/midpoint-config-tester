@@ -41,8 +41,11 @@ public final class MirrorResource {
         final boolean caseInsensitiveNames;
         final boolean scriptsFail;
         final Map<String, Map<String, MirrorObject>> objects;
+        final long issuedByDirectory;
 
-        Snapshot(Map<String, MirrorClass> classes, List<MirrorLink> references, boolean caseInsensitiveNames, boolean scriptsFail, Map<String, Map<String, MirrorObject>> objects) {
+        Snapshot(Map<String, MirrorClass> classes, List<MirrorLink> references, boolean caseInsensitiveNames,
+                boolean scriptsFail, Map<String, Map<String, MirrorObject>> objects, long issuedByDirectory) {
+            this.issuedByDirectory = issuedByDirectory;
             this.classes = classes;
             this.references = references;
             this.caseInsensitiveNames = caseInsensitiveNames;
@@ -50,6 +53,9 @@ public final class MirrorResource {
             this.objects = objects;
         }
     }
+
+    /** The last number a directory's attributes were made from: per resource, restored with the content. */
+    private long issuedByDirectory;
 
     private String name;
 
@@ -196,9 +202,23 @@ public final class MirrorResource {
     }
 
     /** The attributes the target system makes for an object created without them. */
-    private static void generate(MirrorClass c, MirrorObject object) {
+    private void generate(MirrorClass c, MirrorObject object) {
+        long number = 0;
+        // one time per operation: an object is modified when it is created
+        java.time.ZonedDateTime now = java.time.ZonedDateTime.now(java.time.ZoneOffset.UTC);
         for (MirrorAttribute attribute : c.attributes.values()) {
-            if (attribute.generateExpression == null || object.attributes.containsKey(attribute.name)) {
+            if (object.attributes.containsKey(attribute.name)) {
+                continue;
+            }
+            if (attribute.generateExpression == null && attribute.updateExpression == null) {
+                if (attribute.madeByDirectory) {
+                    // one number per object, so its SID and its update sequence number belong together
+                    number = number != 0 ? number : ++issuedByDirectory;
+                    Object value = directoryValue(attribute, number, now);
+                    if (value != null) {
+                        object.attributes.put(attribute.name, new ArrayList<>(List.of(value)));
+                    }
+                }
                 continue;
             }
             Map<String, Object> variables = new LinkedHashMap<>();
@@ -207,22 +227,165 @@ public final class MirrorResource {
             variables.put("uid", object.uid);
             variables.put("now", java.time.Instant.now());
             variables.put("sequence", TOKENS.incrementAndGet());
-            String failure = "The generated expression of " + c.midPointName + "/" + attribute.name + " failed for "
-                    + object.name;
-            Object made = evaluate(attribute.generateExpression, variables, failure);
+            String expression = attribute.generateExpression;
+            if (attribute.updateExpression != null) {
+                expression = attribute.updateExpression;
+                variables.put("values", new ArrayList<>());
+                variables.put("created", true);
+                variables.put("changed", new java.util.LinkedHashSet<>(object.attributes.keySet()));
+            }
+            String failure = "The " + (attribute.updateExpression != null ? "updated" : "generated")
+                    + " expression of " + c.midPointName + "/" + attribute.name + " failed for " + object.name;
+            put(object, attribute, evaluate(expression, variables, failure), failure);
+        }
+    }
+
+    /** Puts what an expression made: typed, nulls left out, none removing the attribute. */
+    private static void put(MirrorObject object, MirrorAttribute attribute, Object made, String failure) {
             List<Object> values = new ArrayList<>();
-            for (Object value : made instanceof java.util.Collection ? (java.util.Collection<?>) made
-                    : java.util.Collections.singletonList(made)) {
+        for (Object value : made instanceof java.util.Collection ? (java.util.Collection<?>) made
+                : java.util.Collections.singletonList(made)) {
+            if (value != null) {
+                values.add(typed(attribute, value, failure));
+            }
+        }
+        if (values.size() > 1 && !attribute.multiValued) {
+            throw new IllegalArgumentException(failure + ": " + values.size() + " values for a single-valued one");
+        }
+        if (values.isEmpty()) {
+            object.attributes.remove(attribute.name);
+        } else {
+            object.attributes.put(attribute.name, values);
+        }
+    }
+
+    /** The directory's attributes it sets anew on every change. */
+    private static final java.util.Set<String> CHANGE_TIMES =
+            java.util.Set.of("modifyTimestamp", "whenChanged", "uSNChanged");
+
+    /**
+     * Runs an operation that changes the object in place, then, if it left the object other than it was, makes what
+     * the target system makes of a change ({@link MirrorAttribute#updateExpression}, modification times).
+     */
+    public synchronized <T> T changing(MirrorClass c, MirrorObject object, java.util.function.Supplier<T> operation) {
+        MirrorObject before = object.copy();
+        T result = operation.get();
+        changed(c, before, object, false);
+        return result;
+    }
+
+    /**
+     * @param followed the system only rewrote or removed a reference, the referred object renamed or deleted: a
+     *     directory leaves the holder's modification times then (OpenLDAP's refint does), the user's expressions run
+     */
+    private void changed(MirrorClass c, MirrorObject before, MirrorObject object, boolean followed) {
+        java.util.Set<String> names = new java.util.LinkedHashSet<>();
+        java.util.Set<String> all = new java.util.LinkedHashSet<>(before.attributes.keySet());
+        all.addAll(object.attributes.keySet());
+        for (String name : all) {
+            if (!sameValues(before.attributes.get(name), object.attributes.get(name))) {
+                names.add(name);
+            }
+        }
+        if (names.isEmpty() && java.util.Objects.equals(before.name, object.name)
+                && java.util.Objects.equals(before.enabled, object.enabled)
+                && java.util.Objects.equals(before.password, object.password)) {
+            return;
+        }
+        long number = 0;
+        java.time.ZonedDateTime now = java.time.ZonedDateTime.now(java.time.ZoneOffset.UTC);
+        for (MirrorAttribute attribute : c.attributes.values()) {
+            if (names.contains(attribute.name)) {
+                // written by the operation itself
+                continue;
+            }
+            if (attribute.updateExpression != null) {
+                Map<String, Object> variables = new LinkedHashMap<>();
+                variables.put("name", object.name);
+                variables.put("attributes", new LinkedHashMap<>(object.attributes));
+                variables.put("uid", object.uid);
+                variables.put("now", java.time.Instant.now());
+                variables.put("sequence", TOKENS.incrementAndGet());
+                variables.put("values",
+                        new ArrayList<>(object.attributes.getOrDefault(attribute.name, List.of())));
+                variables.put("created", false);
+                variables.put("changed", new java.util.LinkedHashSet<>(names));
+                String failure = "The updated expression of " + c.midPointName + "/" + attribute.name
+                        + " failed for " + object.name;
+                put(object, attribute, evaluate(attribute.updateExpression, variables, failure), failure);
+            } else if (attribute.madeByDirectory && attribute.generateExpression == null && !followed
+                    && CHANGE_TIMES.contains(attribute.name)) {
+                number = number != 0 ? number : ++issuedByDirectory;
+                Object value = directoryValue(attribute, number, now);
                 if (value != null) {
-                    values.add(typed(attribute, value, failure));
+                    object.attributes.put(attribute.name, new ArrayList<>(List.of(value)));
                 }
             }
-            if (values.size() > 1 && !attribute.multiValued) {
-                throw new IllegalArgumentException(failure + ": " + values.size() + " values for a single-valued one");
-            }
-            if (!values.isEmpty()) {
-                object.attributes.put(attribute.name, values);
-            }
+        }
+    }
+
+    private static boolean sameValues(List<Object> a, List<Object> b) {
+        if (a == null || b == null) {
+            return a == b;
+        }
+        return java.util.Arrays.deepEquals(a.toArray(), b.toArray());
+    }
+
+    /**
+     * The value Active Directory makes of the attribute, in the type the schema declares; null for another type, so
+     * that a create never fails for a value nobody asked for.
+     */
+    private static Object directoryValue(MirrorAttribute attribute, long number, java.time.ZonedDateTime now) {
+        Class<?> type = attribute.type;
+        switch (attribute.name) {
+            case "objectSid":
+                long rid = 1000 + number;
+                if (type == String.class) {
+                    return "S-1-5-21-1004336348-1177238915-682003330-" + rid;
+                }
+                if (type != byte[].class) {
+                    return null;
+                }
+                // revision 1, five sub-authorities, authority 5 (big endian), sub-authorities (little endian)
+                java.nio.ByteBuffer sid = java.nio.ByteBuffer.allocate(28);
+                sid.put((byte) 1).put((byte) 5).put(new byte[] {0, 0, 0, 0, 0, 5});
+                sid.order(java.nio.ByteOrder.LITTLE_ENDIAN);
+                sid.putInt(21).putInt(1004336348).putInt(1177238915).putInt(682003330).putInt((int) rid);
+                return sid.array();
+            case "objectGUID":
+                UUID guid = UUID.randomUUID();
+                if (type == String.class) {
+                    return guid.toString();
+                }
+                return type != byte[].class ? null : java.nio.ByteBuffer.allocate(16)
+                        .putLong(guid.getMostSignificantBits()).putLong(guid.getLeastSignificantBits()).array();
+            case "whenCreated":
+            case "whenChanged":
+            case "createTimestamp":
+            case "modifyTimestamp":
+                if (type == java.time.ZonedDateTime.class) {
+                    return now;
+                }
+                if (type == Long.class || type == long.class) {
+                    return now.toInstant().toEpochMilli();
+                }
+                return type != String.class ? null
+                        : java.time.format.DateTimeFormatter.ofPattern("yyyyMMddHHmmss'.0Z'").format(now);
+            case "uSNCreated":
+            case "uSNChanged":
+                long usn = 10000 + number;
+                if (type == String.class) {
+                    return Long.toString(usn);
+                }
+                if (type == Long.class || type == long.class) {
+                    return usn;
+                }
+                if (type == Integer.class || type == int.class) {
+                    return (int) usn;
+                }
+                return type == java.math.BigInteger.class ? java.math.BigInteger.valueOf(usn) : null;
+            default:
+                return null;
         }
     }
 
@@ -358,7 +521,7 @@ public final class MirrorResource {
             copy.put(c, objectsCopy);
         });
         return new Snapshot(new LinkedHashMap<>(classes), references, caseInsensitiveNames,
-                scriptsFail, copy);
+                scriptsFail, copy, issuedByDirectory);
     }
 
     /**
@@ -375,6 +538,7 @@ public final class MirrorResource {
         });
         out.put("objects", copy);
         out.put("tokens", TOKENS.get());
+        out.put("issuedByDirectory", issuedByDirectory);
         return out;
     }
 
@@ -388,6 +552,7 @@ public final class MirrorResource {
             Map<String, MirrorObject> restored = objects.computeIfAbsent(c, k -> new LinkedHashMap<>());
             byUid.forEach((uid, o) -> restored.put(uid, o.copy()));
         });
+        issuedByDirectory = (Long) in.getOrDefault("issuedByDirectory", 0L);
         // a token in the restored database must not be given out again
         TOKENS.accumulateAndGet((Integer) in.get("tokens"), Math::max);
     }
@@ -397,6 +562,7 @@ public final class MirrorResource {
         if (snapshot == null) {
             objects.values().forEach(Map::clear);
             scriptsFail = false;
+            issuedByDirectory = 0;
             return;
         }
         classes.clear();
@@ -404,6 +570,7 @@ public final class MirrorResource {
         references = snapshot.references;
         caseInsensitiveNames = snapshot.caseInsensitiveNames;
         scriptsFail = snapshot.scriptsFail;
+        issuedByDirectory = snapshot.issuedByDirectory;
         objects.clear();
         snapshot.objects.forEach((c, byUid) -> {
             Map<String, MirrorObject> restored = new LinkedHashMap<>();
@@ -504,10 +671,12 @@ public final class MirrorResource {
         for (MirrorObject holder : objects.getOrDefault(link.holderClass, Map.of()).values()) {
             List<Object> values = holder.attributes.get(link.holderAttribute);
             if (values != null && values.stream().anyMatch(v -> refersTo(link, reference, v))) {
+                MirrorObject before = holder.copy();
                 change.accept(values);
                 if (values.isEmpty()) {
                     holder.attributes.remove(link.holderAttribute);
                 }
+                changed(classes.get(link.holderClass), before, holder, true);
             }
         }
     }

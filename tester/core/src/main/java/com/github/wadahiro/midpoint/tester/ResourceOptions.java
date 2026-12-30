@@ -54,7 +54,10 @@ public final class ResourceOptions {
     private final List<StoredValues> multiValued;
     /** The identifier of an object class, over {@link #identifier} ({@link #classIdentifier} by class). */
     private final java.util.Map<String, String> classIdentifier;
-    /** {objectClass, attribute, expression} of {@link #generated(String, String, String)}. */
+    /**
+     * {objectClass, attribute, expression} of {@link #generated(String, String, String)}, and with a fourth element
+     * those of {@link #updated}.
+     */
     private final List<String[]> generated;
 
     private ResourceOptions(String namingAttribute, String identifier, List<Computed> computed,
@@ -126,9 +129,29 @@ public final class ResourceOptions {
                 realConnector, attributes, classNaming, schema, identifierValue, multiValued, classIdentifier, list);
     }
 
+    /**
+     * An attribute the target system makes when it creates an object of the class and again each time it changes one,
+     * such as a modification time or a version (the mirror only). Changed means an operation left the object other
+     * than it was (a rename, and references the system itself rewrites, too); a value the operation itself writes is
+     * kept. The expression gets what {@link #generated} gets, and {@code values} (the attribute's values so far),
+     * {@code created} and {@code changed} (the names of the attributes the operation changed). Not with
+     * {@link #generated} of the same attribute.
+     */
+    public ResourceOptions updated(String objectClass, String attribute, String expression) {
+        List<String[]> list = new java.util.ArrayList<>(generated);
+        list.add(new String[] { objectClass, attribute, expression, "updated" });
+        return new ResourceOptions(namingAttribute, identifier, computed, referentialIntegrity, caseInsensitiveNames,
+                realConnector, attributes, classNaming, schema, identifierValue, multiValued, classIdentifier, list);
+    }
+
     /** {objectClass, attribute, expression} of each {@link #generated(String, String, String)}. */
     public List<String[]> generatedAttributes() {
-        return generated;
+        return generated.stream().filter(g -> g.length == 3).collect(java.util.stream.Collectors.toList());
+    }
+
+    /** {objectClass, attribute, expression, ...} of each {@link #updated}. */
+    public List<String[]> updatedAttributes() {
+        return generated.stream().filter(g -> g.length == 4).collect(java.util.stream.Collectors.toList());
     }
 
     /** The file of {@link #schema(java.nio.file.Path)}, or null. */

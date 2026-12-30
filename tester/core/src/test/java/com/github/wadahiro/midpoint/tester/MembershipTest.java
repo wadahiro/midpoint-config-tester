@@ -10,6 +10,7 @@ import java.util.Locale;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import com.evolveum.midpoint.xml.ns._public.common.common_3.ShadowType;
 import com.evolveum.midpoint.xml.ns._public.common.common_3.UserType;
@@ -167,6 +168,30 @@ class MembershipTest {
                 .startsWith("S-1-5-21-1-").isNotEqualTo(ldap.attribute(JDOE, "objectSid"));
         ldap.addAccount("uid=given,ou=people,dc=example,dc=com", Map.of("objectSid", "S-1-1"));
         assertThat(ldap.attribute("uid=given,ou=people,dc=example,dc=com", "objectSid")).isEqualTo("S-1-1");
+    }
+
+    /** Through midPoint: an AD connector's resource reads what the directory made, at the tester's clock. */
+    @Test
+    void whatActiveDirectoryMakesIsRead(MidPointConfigTester t, @TempDir java.nio.file.Path dir) throws Exception {
+        String ad = java.nio.file.Files.readString(new File(DIR, "resource-ldap.xml").toPath())
+                .replace("connector-ldap/com.evolveum.polygon.connector.ldap.LdapConnector",
+                        "connector-ldap/com.evolveum.polygon.connector.ldap.ad.AdLdapConnector")
+                // the first sequence of the stored schema is inetOrgPerson's
+                .replaceFirst("<xsd:sequence>", "<xsd:sequence><xsd:element name=\"objectSid\" type=\"xsd:string\"/>"
+                        + "<xsd:element name=\"whenCreated\" type=\"xsd:string\"/>");
+        java.nio.file.Path resource = java.nio.file.Files.writeString(dir.resolve("resource-ad.xml"), ad);
+        t.clock().startAt(java.time.Instant.parse("2031-05-06T07:08:09Z"));
+        MidPoint mp = t.midpoint();
+        TargetSystem target = ldapWithJdoe(mp, resource.toFile(), ResourceOptions.defaults());
+
+        mp.assign(UserType.class, "jdoe", STAFF_ROLE);
+
+        assertThat((String) target.attribute(JDOE, "objectSid")).startsWith("S-1-5-21-");
+        assertThat((String) target.attribute(JDOE, "whenCreated")).startsWith("20310506");
+        String shadowOid = mp.user("jdoe").getLinkRef().get(0).getOid();
+        assertThat(mp.prismContext().xmlSerializer().serialize(
+                mp.actor("administrator").get(ShadowType.class, shadowOid).value().asPrismObject()))
+                .contains((String) target.attribute(JDOE, "objectSid"));
     }
 
     /** A user with an account: the form passes the panels before activation's to fill it in. */

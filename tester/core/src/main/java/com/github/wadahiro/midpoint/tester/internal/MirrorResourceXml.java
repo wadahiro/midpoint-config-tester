@@ -154,6 +154,21 @@ final class MirrorResourceXml {
         }
     }
 
+    /**
+     * Whether the definition is of a connector of the LDAP bundle (LDAP or AD): its configuration is in that
+     * connector's namespace.
+     */
+    private static boolean isLdapDirectory(Element resource) {
+        for (Element properties : descendants(resource, "configurationProperties")) {
+            Element first = (Element) Xml.firstElement(properties);
+            if (first != null && first.getNamespaceURI() != null
+                    && first.getNamespaceURI().contains("/com.evolveum.polygon.connector-ldap/")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     static MirrorResourceXml transform(File file, String connectorOid, ResourceOptions options) {
         try {
             return transform(Files.readString(file.toPath()), connectorOid, options);
@@ -345,6 +360,13 @@ final class MirrorResourceXml {
             }
             classes = changed;
         }
+        if (isLdapDirectory(effective)) {
+            List<MirrorClass> directory = new ArrayList<>();
+            for (MirrorClass c : classes) {
+                directory.add(c.withDirectoryAttributes());
+            }
+            classes = directory;
+        }
         for (String[] generated : options.generatedAttributes()) {
             List<MirrorClass> changed = new ArrayList<>();
             boolean found = false;
@@ -359,6 +381,29 @@ final class MirrorResourceXml {
             }
             if (!found) {
                 throw new IllegalArgumentException("targets generated " + generated[1] + ": no object class "
+                        + generated[0]);
+            }
+            classes = changed;
+        }
+        for (String[] generated : options.updatedAttributes()) {
+            List<MirrorClass> changed = new ArrayList<>();
+            boolean found = false;
+            if (options.generatedAttributes().stream()
+                    .anyMatch(g -> g[0].equals(generated[0]) && g[1].equals(generated[1]))) {
+                throw new IllegalArgumentException("targets updated " + generated[1] + " of " + generated[0]
+                        + ": it is under generated too (updated makes it on create already)");
+            }
+            for (MirrorClass c : classes) {
+                boolean match = c.midPointName.equals(generated[0]);
+                found |= match;
+                if (match && (generated[1].equals(c.namingAttribute) || generated[1].equals(c.uidAttribute))) {
+                    throw new IllegalArgumentException("targets updated " + generated[1] + ": it names or"
+                            + " identifies the objects of " + generated[0] + " (see identifier)");
+                }
+                changed.add(match ? c.withUpdatedAttribute(generated[1], generated[2]) : c);
+            }
+            if (!found) {
+                throw new IllegalArgumentException("targets updated " + generated[1] + ": no object class "
                         + generated[0]);
             }
             classes = changed;

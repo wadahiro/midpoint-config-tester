@@ -55,6 +55,9 @@ class ManifestTest {
 
         assertThat(m.targets.get("AD").options.generatedAttributes()).singleElement()
                 .satisfies(g -> assertThat(g).containsExactly("user", "objectSid", "'S-1-' + sequence"));
+        assertThat(read("config:\n  dirs: [objects]\ntargets:\n  AD: { updated: { user: { v: now } } }\n")
+                .targets.get("AD").options.updatedAttributes()).singleElement()
+                .satisfies(u -> assertThat(u).startsWith("user", "v", "now"));
         assertThatThrownBy(() -> read("config:\n  dirs: [objects]\ntargets:\n"
                 + "  HR: { connector: csv, generated: { user: { a: \"1\" } } }\n"))
                 .hasMessageContaining("only with connector: mirror");

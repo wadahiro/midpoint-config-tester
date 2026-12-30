@@ -26,6 +26,152 @@ class MirrorResourceXmlTest {
             + " xmlns:a='http://prism.evolveum.com/xml/ns/public/annotation-3'><name>R</name>"
             + "<connectorRef oid='real-connector'/><connectorConfiguration><x/></connectorConfiguration>";
 
+    /** A mirror of an AD connector's resource makes what the directory makes, in the declared types. */
+    @Test
+    void whatActiveDirectoryMakesOnCreate() {
+        String ad = SCIM_LIKE.replace("<connectorConfiguration><x/></connectorConfiguration>",
+                "<connectorConfiguration><configurationProperties><ad:host xmlns:ad='http://midpoint.evolveum.com/xml/"
+                        + "ns/public/connector/icf-1/bundle/com.evolveum.polygon.connector-ldap/com.evolveum.polygon."
+                        + "connector.ldap.ad.AdLdapConnector'>dc</ad:host></configurationProperties>"
+                        + "</connectorConfiguration>")
+                .replace("<xsd:element name='userName'/>", "<xsd:element name='userName'/>"
+                        + "<xsd:element name='objectSid' type='xsd:base64Binary'/>"
+                        + "<xsd:element name='objectGUID' type='xsd:string'/>"
+                        + "<xsd:element name='whenCreated' type='xsd:dateTime'/>"
+                        + "<xsd:element name='uSNCreated' type='xsd:long'/>");
+        MirrorResource mirror = new MirrorResource("ad");
+        MirrorResourceXml r = transform(ad);
+        mirror.define(r.classes, r.references, false);
+        MirrorClass user = r.classes.stream().filter(c -> c.midPointName.equals("User")).findFirst().orElseThrow();
+        MirrorResource.Snapshot empty = mirror.capture();
+
+        MirrorObject first = added(mirror, user, "a");
+        assertThat((byte[]) first.attributes.get("objectSid").get(0)).hasSize(28).startsWith(1, 5, 0, 0, 0, 0, 0, 5);
+        assertThat(first.attributes.get("whenCreated").get(0)).isInstanceOf(java.time.ZonedDateTime.class);
+        assertThat(first.attributes.get("uSNCreated").get(0)).isEqualTo(10001L);
+        assertThat(first.attributes).containsKey("objectGUID");
+        assertThat(added(mirror, user, "b").attributes.get("uSNCreated")).containsExactly(10002L);
+        mirror.restore(empty);
+        assertThat(added(mirror, user, "c").attributes.get("uSNCreated")).containsExactly(10001L);
+
+        // the deployment cache carries the content and the count to another JVM
+        MirrorResource other = new MirrorResource("ad-2");
+        other.define(r.classes, r.references, false);
+        other.restorePersistentObjects(serialized(mirror.persistentObjects()));
+        assertThat(other.findByName(user, "c").attributes.get("uSNCreated")).containsExactly(10001L);
+        assertThat((byte[]) other.findByName(user, "c").attributes.get("objectSid").get(0)).hasSize(28);
+        assertThat(added(other, user, "c2").attributes.get("uSNCreated")).containsExactly(10002L);
+
+        // the user's expression wins, and one giving nothing leaves the attribute out
+        r = transform(ad, ResourceOptions.defaults().generated("User", "uSNCreated", "null"));
+        mirror.define(r.classes, r.references, false);
+        user = r.classes.stream().filter(c -> c.midPointName.equals("User")).findFirst().orElseThrow();
+        assertThat(added(mirror, user, "d").attributes).containsKey("objectSid").doesNotContainKey("uSNCreated");
+
+        // another connector's: nothing is made
+        r = transform(ad.replace("com.evolveum.polygon.connector-ldap/", "com.example.connector-db/"));
+        mirror.define(r.classes, r.references, false);
+        user = r.classes.stream().filter(c -> c.midPointName.equals("User")).findFirst().orElseThrow();
+        assertThat(added(mirror, user, "e").attributes).doesNotContainKeys("objectSid", "uSNCreated");
+    }
+
+    /** Modification times and the user's updated expressions move when an operation changes the object, only then. */
+    @Test
+    void whatTheTargetSystemMakesOfAChange() {
+        String ldap = SCIM_LIKE.replace("<connectorConfiguration><x/></connectorConfiguration>",
+                "<connectorConfiguration><configurationProperties><l:host xmlns:l='http://midpoint.evolveum.com/xml/"
+                        + "ns/public/connector/icf-1/bundle/com.evolveum.polygon.connector-ldap/com.evolveum.polygon."
+                        + "connector.ldap.LdapConnector'>dc</l:host></configurationProperties>"
+                        + "</connectorConfiguration>")
+                .replace("<xsd:element name='userName'/>", "<xsd:element name='userName'/>"
+                        + "<xsd:element name='mail'/><xsd:element name='createTimestamp' type='xsd:dateTime'/>"
+                        + "<xsd:element name='modifyTimestamp' type='xsd:dateTime'/>"
+                        + "<xsd:element name='uSNChanged' type='xsd:long'/>");
+        MirrorResourceXml r = transform(ldap, ResourceOptions.defaults()
+                .updated("User", "version", "values ? ((values[0] as int) + 1).toString() : '1'")
+                .updated("User", "mailChanged", "created || 'mail' in changed ? 'yes' : 'no'"));
+        MirrorResource mirror = new MirrorResource("ldap");
+        mirror.define(r.classes, r.references, false);
+        MirrorClass user = r.classes.stream().filter(c -> c.midPointName.equals("User")).findFirst().orElseThrow();
+
+        MirrorObject a = added(mirror, user, "a");
+        Object created = a.attributes.get("createTimestamp").get(0);
+        assertThat(a.attributes.get("modifyTimestamp")).containsExactly(created);
+        assertThat(a.attributes.get("version")).containsExactly("1");
+        assertThat(a.attributes.get("uSNChanged")).containsExactly(10001L);
+
+        // an operation that leaves the object as it was is no change
+        mirror.changing(user, a, () -> null);
+        assertThat(a.attributes.get("version")).containsExactly("1");
+
+        mirror.changing(user, a, () -> a.attributes.put("userName", java.util.List.of("A")));
+        assertThat(a.attributes.get("version")).containsExactly("2");
+        assertThat(a.attributes.get("mailChanged")).containsExactly("no");
+        assertThat(a.attributes.get("uSNChanged")).containsExactly(10002L);
+        assertThat(a.attributes.get("createTimestamp")).containsExactly(created);
+
+        // a value the operation writes itself is kept
+        mirror.changing(user, a, () -> {
+            a.attributes.put("mail", java.util.List.of("a@example.com"));
+            return a.attributes.put("version", java.util.List.of("10"));
+        });
+        assertThat(a.attributes.get("version")).containsExactly("10");
+        assertThat(a.attributes.get("mailChanged")).containsExactly("yes");
+
+        assertThatThrownBy(() -> transform(ldap, ResourceOptions.defaults().generated("User", "version", "'1'")
+                .updated("User", "version", "'2'"))).hasMessageContaining("it is under generated too");
+    }
+
+    /** A reference the directory rewrites or removes itself leaves the holder's times, not the user's expressions. */
+    @Test
+    void followingAReferenceIsNoModificationOfTheHolder() {
+        String ldap = SCIM_LIKE.replace("<connectorConfiguration><x/></connectorConfiguration>",
+                "<connectorConfiguration><configurationProperties><l:host xmlns:l='http://midpoint.evolveum.com/xml/"
+                        + "ns/public/connector/icf-1/bundle/com.evolveum.polygon.connector-ldap/com.evolveum.polygon."
+                        + "connector.ldap.LdapConnector'>dc</l:host></configurationProperties>"
+                        + "</connectorConfiguration>")
+                .replace("<xsd:element name='displayName'/>", "<xsd:element name='displayName'/>"
+                        + "<xsd:element name='uSNChanged' type='xsd:long'/>");
+        MirrorResourceXml r = transform(ldap, ResourceOptions.defaults().referentialIntegrity(true)
+                .updated("Group", "version", "values ? ((values[0] as int) + 1).toString() : '1'"));
+        MirrorResource mirror = new MirrorResource("ldap-refint");
+        mirror.define(r.classes, r.references, false);
+        MirrorClass user = r.classes.stream().filter(c -> c.midPointName.equals("User")).findFirst().orElseThrow();
+        MirrorClass group = r.classes.stream().filter(c -> c.midPointName.equals("Group")).findFirst().orElseThrow();
+        MirrorObject member = added(mirror, user, "a");
+        MirrorObject g = added(mirror, group, "g");
+        mirror.changing(group, g,
+                () -> g.attributes.put("members", new java.util.ArrayList<>(java.util.List.of(member.uid))));
+        Object usn = g.attributes.get("uSNChanged").get(0);
+        assertThat(g.attributes.get("version")).containsExactly("2");
+
+        mirror.delete(user, member.uid);
+
+        assertThat(g.attributes).doesNotContainKey("members");
+        assertThat(g.attributes.get("uSNChanged")).containsExactly(usn);
+        assertThat(g.attributes.get("version")).containsExactly("3");
+    }
+
+    private static java.io.Serializable serialized(java.io.Serializable state) {
+        try {
+            java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+            try (java.io.ObjectOutputStream out = new java.io.ObjectOutputStream(bytes)) {
+                out.writeObject(state);
+            }
+            return (java.io.Serializable) new java.io.ObjectInputStream(
+                    new java.io.ByteArrayInputStream(bytes.toByteArray())).readObject();
+        } catch (java.io.IOException | ClassNotFoundException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static MirrorObject added(MirrorResource mirror, MirrorClass c, String name) {
+        MirrorObject object = new MirrorObject();
+        object.name = name;
+        mirror.add(c, object);
+        return object;
+    }
+
     @Test
     void storedSchema_activeDirectoryStyle() {
         MirrorResourceXml r = transform(HEAD

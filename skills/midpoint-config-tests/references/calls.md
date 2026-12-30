@@ -3,7 +3,7 @@
 From section 5 of the skill (`SKILL.md`): sources, users, focuses, GUI actors, mails, audit and the rest. The task rules (outcomes, `runDue()`) are in `SKILL.md`.
 
   - sources and targets: `t.source(r).add(name, attrs)`, `.modify`, `.delete`; `t.reconcile(r)` (every account, and the deleted ones); `t.importAccount(r, name)` (one account: no task, faster; use it when the test changed or added known accounts and deleted none; the default account type; `t.importFromResource(r, kind, intent, name)` for an entitlement, a generic object or another intent, with intent null for the kind's default); `t.target(r).account(n)`
-  - what the target system makes on create (`objectSid`): `targets.<r>.generated.<objectClass>.<attribute>` (a Groovy expression); a missing source file needs `connector: csv` and `t.midpoint().csv(r).delete()`
+  - a mirror of an LDAP or AD connector resource makes `objectSid`, `objectGUID`, `whenCreated`, `uSNCreated`, `createTimestamp`, and on changes `modifyTimestamp`, `whenChanged`, `uSNChanged` itself; anything else the target system makes on create and each change: `targets.<r>.updated...`; on create only: `targets.<r>.generated.<objectClass>.<attribute>` (a Groovy expression); a missing source file needs `connector: csv` and `t.midpoint().csv(r).delete()`
   - users: `t.user(n).exists().hasItem(path, v).hasAssignment(r).hasAccountOn(r).isEnabled()/isDisabled()/isArchived()`;
     `values(path)` for extension items; `hasAssignment(r)` is the default relation, a manager's
     `hasAssignment(r, SchemaConstants.ORG_MANAGER)`; an assignment with a validity:

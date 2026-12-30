@@ -422,7 +422,7 @@ public final class Manifest {
         String where = "targets." + resource;
         Map<String, Object> spec = map(value, where);
         check(spec, where + ".", Set.of("connector", "initialData", "schema", "namingAttribute", "identifier", "referentialIntegrity",
-                "caseInsensitiveNames", "computed", "attributes", "multiValued", "keyedValues", "store", "generated",
+                "caseInsensitiveNames", "computed", "attributes", "multiValued", "keyedValues", "store", "generated", "updated",
                 "system",
                 "properties", "restore"));
         String connector = spec.get("connector") != null ? spec.get("connector").toString() : "mirror";
@@ -549,6 +549,17 @@ public final class Manifest {
             for (Map.Entry<String, Object> e : map(spec.get("generated"), where + ".generated").entrySet()) {
                 for (Map.Entry<String, Object> a : map(e.getValue(), where + ".generated." + e.getKey()).entrySet()) {
                     options = options.generated(e.getKey(), a.getKey(), String.valueOf(a.getValue()));
+                }
+            }
+        }
+        if (spec.get("updated") != null) {
+            // as generated, on create and on every change, with values, created and changed
+            if (!"mirror".equals(connector)) {
+                throw invalid(where + ".updated: only with connector: mirror");
+            }
+            for (Map.Entry<String, Object> e : map(spec.get("updated"), where + ".updated").entrySet()) {
+                for (Map.Entry<String, Object> a : map(e.getValue(), where + ".updated." + e.getKey()).entrySet()) {
+                    options = options.updated(e.getKey(), a.getKey(), String.valueOf(a.getValue()));
                 }
             }
         }

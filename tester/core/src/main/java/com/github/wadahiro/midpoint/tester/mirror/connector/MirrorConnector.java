@@ -257,6 +257,11 @@ public class MirrorConnector
             throw new UnknownUidException(uid, objectClass);
         }
         Set<AttributeDelta> sideEffects = new HashSet<>();
+        return resource.changing(c, object, () -> update(c, object, deltas, sideEffects));
+    }
+
+    private Set<AttributeDelta> update(MirrorClass c, MirrorObject object, Set<AttributeDelta> deltas,
+            Set<AttributeDelta> sideEffects) {
         for (AttributeDelta delta : deltas) {
             if (delta.is(Name.NAME)) {
                 String oldUid = object.uid;

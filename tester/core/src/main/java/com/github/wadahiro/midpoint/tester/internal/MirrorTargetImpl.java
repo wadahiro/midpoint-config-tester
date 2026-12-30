@@ -155,7 +155,8 @@ final class MirrorTargetImpl implements ManagedTarget {
             return;
         }
         requireNativeActivation();
-        existing(accountClass(), account).enabled = enabled;
+        MirrorObject object = existing(accountClass(), account);
+        resource.changing(resource.byName(accountClass()), object, () -> object.enabled = enabled);
     }
 
     /**
@@ -188,7 +189,8 @@ final class MirrorTargetImpl implements ManagedTarget {
         if (!resource.byName(accountClass()).password) {
             throw new IllegalStateException("Resource " + resource.instanceId + " has no password capability");
         }
-        existing(accountClass(), account).password = password;
+        MirrorObject object = existing(accountClass(), account);
+        resource.changing(resource.byName(accountClass()), object, () -> object.password = password);
     }
 
     @Override
@@ -249,17 +251,17 @@ final class MirrorTargetImpl implements ManagedTarget {
         rejectUnknown(resource.byName(objectClass), attribute);
         rejectComputed(resource.byName(objectClass), attribute);
         MirrorObject object = existing(objectClass, name);
-        if (values.length == 0) {
-            object.attributes.remove(attribute);
-        } else {
-            object.attributes.put(attribute, new ArrayList<>(List.of(values)));
-        }
+        resource.changing(resource.byName(objectClass), object, () -> values.length == 0
+                ? object.attributes.remove(attribute)
+                : object.attributes.put(attribute, new ArrayList<>(List.of(values))));
     }
 
     @Override
     public void renameObject(String objectClass, String name, String newName) {
         Writes.count();
-        resource.rename(resource.byName(objectClass), existing(objectClass, name), newName);
+        MirrorClass c = resource.byName(objectClass);
+        MirrorObject object = existing(objectClass, name);
+        resource.changing(c, object, () -> resource.rename(c, object, newName));
     }
 
     @Override
