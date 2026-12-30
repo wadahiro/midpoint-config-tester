@@ -132,6 +132,9 @@ What the tester changes in the definition (the resource as imported is in `<work
   integrity) for the association attributes whose association says `explicitReferentialIntegrity` false;
   `ResourceOptions.referentialIntegrity()` turns it on for all association attributes of `schemaHandling`,
   `referentialIntegrity(false)` for none. No `memberOf`, no password policy, no access control.
+  A directory that answers later than the connector's `timeout` fails the operation with
+  `ERR_04169_RESPONSE_QUEUE_EMPTIED` (seen with 4.8 to 4.11), so that error alone does not tell a slow server from a
+  broken connection.
   No native activation either (the `LdapConnector` has none for a generic server, and server lock attributes such as
   389 DS `nsAccountLock` or OpenLDAP `pwdAccountLockedTime` are not in the standard schema): simulate the status on an
   attribute the schema has (e.g. `employeeType`). The server keeps a

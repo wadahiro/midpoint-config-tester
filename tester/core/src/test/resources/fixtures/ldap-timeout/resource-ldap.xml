@@ -23,10 +23,8 @@
             <ldap:host>ldap.example.com</ldap:host>
             <ldap:port>389</ldap:port>
             <ldap:baseContext>dc=example,dc=com</ldap:baseContext>
-            <!-- small pages and a short operation timeout: the sleep of the inbound below outlasts it -->
-            <ldap:pagingStrategy>spr</ldap:pagingStrategy>
-            <ldap:pagingBlockSize>2</ldap:pagingBlockSize>
-            <ldap:timeout>3000</ldap:timeout>
+            <!-- a short operation timeout, which a slow server's answer outlasts -->
+            <ldap:timeout>500</ldap:timeout>
             <ldap:bindDn>cn=admin,dc=example,dc=com</ldap:bindDn>
         </icfc:configurationProperties>
         <!-- the server evaluates the filters (its own matching rules, e.g. case insensitive DNs): ConnId must not

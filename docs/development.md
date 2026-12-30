@@ -72,6 +72,10 @@ JAVA_HOME=<jdk-21> mvn test -pl tester/midpoint-4.8,tester/static/midpoint-4.8 -
 
 A build that only compiles and packages every line (`-DskipTests`, as the release does) runs on JDK 21.
 
+Every line at once, locally: `tester/test-all-lines.sh` (or `tester/test-all-lines.sh 4.0 4.11` for some) installs
+once and runs each line's tests in a Maven of its own on its JDK, taken from `JDK<version>_HOME` or mise. It needs JDK
+11, 17, 21 and 25 and about 3 GB per line; all six take about 11 minutes on 10 cores. Logs: `target/test-all-lines/`.
+
 ### Publishing
 
 [semantic-release](https://semantic-release.gitbook.io/) releases on every push to `main`

@@ -272,7 +272,7 @@ item the line adds or drops gets its `Lines` in `UserItems`.
 
 **Parent of config repositories.** Add `parent/midpoint-X.Y/pom.xml` (a copy of the nearest line's: the line's
 version property, its dependency management, the versions its tester POM pins over midPoint's BOM, the argLine or
-its `tester.jdk`) and the module to `parent/pom.xml`; give the line a job in `.github/workflows/ci.yml`. Check it with a config repository on it, e.g. the example
+its `tester.jdk`) and the module to `parent/pom.xml`; give the line a job in `.github/workflows/ci.yml` and its JDK in `jdk_of` of `tester/test-all-lines.sh`. Check it with a config repository on it, e.g. the example
 `examples/hr-ldap` with its parent switched to the new line (not committed).
 
 ## 7. Cross-line check
