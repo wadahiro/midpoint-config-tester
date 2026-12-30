@@ -56,6 +56,8 @@ public final class TesterRuntime {
     /** Driver calls journaled since the start, and how often {@link #api()} was handed out ({@link #activity()}). */
     private long driverCalls;
     private long apiCalls;
+    /** Every journaled run, counted as a change or not: a reset to the baseline is left out only when none ran. */
+    private long runs;
     /** The recipients whose mails the SMTP server refuses ({@link #rejectMails}); null: none. */
     private java.util.function.Predicate<String> mailsRejected;
     /**
@@ -287,6 +289,7 @@ public final class TesterRuntime {
     void journal(Run run, boolean changes) {
         synchronized (journal) {
             journal.add(run);
+            runs++;
             if (changes) {
                 driverCalls++;
             }
@@ -637,7 +640,7 @@ public final class TesterRuntime {
             return null;
         }
         synchronized (journal) {
-            return new long[] { driverCalls, apiCalls, Writes.total(), Recorder.backgroundStarts(),
+            return new long[] { driverCalls, runs, apiCalls, Writes.total(), Recorder.backgroundStarts(),
                     Recorder.runningTaskThreads(), jobs };
         }
     }

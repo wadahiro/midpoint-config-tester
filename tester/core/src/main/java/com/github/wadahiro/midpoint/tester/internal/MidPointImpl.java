@@ -1346,6 +1346,24 @@ final class MidPointImpl implements MidPoint {
         }
     }
 
+    /** Set while {@link #runCountedIfItWrites} runs: the writes of this thread when it began. */
+    private final ThreadLocal<Long> writesBefore = new ThreadLocal<>();
+
+    /**
+     * {@link #run} counted as a change of midPoint only if it wrote: to the repository from this thread, a file, a
+     * mail or a notification. What it wrote elsewhere (JDBC, HTTP, another thread) is not seen, so a reset to the
+     * baseline is never left out after it ({@link TesterRuntime#journal}).
+     */
+    Run runCountedIfItWrites(String name, Operation operation) {
+        Long before = writesBefore.get();
+        writesBefore.set(EffectsHook.writesOfThisThread());
+        try {
+            return run(name, operation, true);
+        } finally {
+            writesBefore.set(before);
+        }
+    }
+
     /** {@link #run} logged in as this user (by name; null: the administrator), in a task the user owns. */
     Run runAs(String user, String name, Operation operation) {
         return runAs(user, name, operation, true);
@@ -1544,7 +1562,10 @@ final class MidPointImpl implements MidPoint {
                 notifications.subList(Math.min(notificationsBefore, notifications.size()), notifications.size()),
                 mails.subList(Math.min(mailsBefore, mails.size()), mails.size()), step,
                 FileArea.get().written(filesBefore, filesAfter), FileArea.get().deleted(filesBefore, filesAfter));
-        runtime.journal(run, !reading.get());
+        Long since = writesBefore.get();
+        boolean changed = since == null || EffectsHook.writesOfThisThread() != since || !run.notifications().isEmpty()
+                || !run.mails().isEmpty() || !run.filesWritten().isEmpty() || !run.filesDeleted().isEmpty();
+        runtime.journal(run, !reading.get() && changed);
         if (!failOnError) {
             if (failure == null) {
                 result.computeStatus();

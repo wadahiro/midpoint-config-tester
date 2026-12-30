@@ -39,8 +39,13 @@ class CampaignSpec : MidPointConfigSpec({
   tests after it depend on. When it fails, the container's other tests are skipped, each by its name with the reason "Not run: precondition '<name>' of '<container>' failed" (`<skipped>` in the report, apart from a test that ran and failed),
   each by its name, the nested ones too: a test of a rule cannot pass on a state the body never made. A first test
   that is no precondition after such a body fails, as a precondition that is not the first test or that changes
-  midPoint. A body that only reads needs none; `steps` follow the same rule. The test is named
+  midPoint. A script (`t.midpoint().script(...)`) counts as a change only when it wrote to the repository, a file,
+  a mail or a notification. When that first child is a container, the first test inside it fails so (the container itself when it has
+  none). A body that only reads needs none; `steps` follow the same rule. The test is named
   `precondition: <name>` in the reports and for a filter.
+- Surefire reports a Kotest spec's containers as test sets of their own, so a console line may read `Tests run: 0`.
+  `target/surefire-reports/TEST-*.xml` lists each test as a `<testcase>`, named by its containers and itself joined
+  with `/`; a tool that splits that name on `/` cuts a test name that holds one (`read/write`).
 - A body holds what its tests share, the given; the precondition claims what midPoint derived from it that the tests
   depend on, never what the body passed in (`assign("Auditor")` then `hasAssignment("Auditor")` holds by
   construction). If the precondition would say what the first test says, the body's act is what the container tests:

@@ -74,11 +74,17 @@ abstract class MidPointConfigSpec(body: MidPointConfigSpec.() -> Unit = {}) : Fr
     private val frames = HashMap<TestCase, Frame>()
 
     /**
-     * A running container: midPoint's activity when its body started, its checkpoint (not for steps), and why its
-     * tests do not run (its precondition failed or was missing, or the container's one did).
+     * Why the tests of a container do not run: its precondition failed or was missing, or the container's one did.
+     * One for the container and all the containers inside it. [reported] is false until a test has failed with the
+     * cause, when the test that revealed it could not: a missing precondition found at a container.
      */
-    private class Frame(val activityAtStart: Long, val steps: Boolean, var failure: Throwable?,
-            var blocker: String? = null) {
+    private class Block(val cause: Throwable, val label: String, var reported: Boolean = true)
+
+    /**
+     * A running container: midPoint's activity when its body started, its checkpoint (not for steps), and why its
+     * tests do not run.
+     */
+    private class Frame(val activityAtStart: Long, val steps: Boolean, var block: Block?) {
         var started = false
         var checkpoint: Checkpoint? = null
         /** midPoint's activity right after the last restore: the container's body must not add to it. */
@@ -121,7 +127,7 @@ abstract class MidPointConfigSpec(body: MidPointConfigSpec.() -> Unit = {}) : Fr
         val tester = t
         MidPointConfigTestLifecycle.bind(tester)
         val frame = frames[parent] ?: return explained(tester, runContainer(testCase, execute, null))
-        if (frame.failure != null) return notRun(testCase, execute, parent, frame)
+        if (frame.block != null) return notRun(testCase, execute, parent, frame)
         val first = !frame.started
         frame.started = true
         val precondition = testCase.config?.tags?.contains(Precondition) == true
@@ -137,10 +143,19 @@ abstract class MidPointConfigSpec(body: MidPointConfigSpec.() -> Unit = {}) : Fr
         }
         if (misuse != null) {
             val failure = IllegalStateException(misuse)
-            frame.failure = failure
-            frame.blocker = "'${testCase.name.name}' (misuse)"
-            return if (testCase.type == TestType.Container) notRun(testCase, execute, parent, frame)
-            else failing(testCase, execute, failure)
+            val block = Block(failure, "'${testCase.name.name}' (misuse)",
+                    reported = testCase.type != TestType.Container)
+            frame.block = block
+            if (testCase.type != TestType.Container) {
+                return failing(testCase, execute, failure)
+            }
+            val result = notRun(testCase, execute, parent, frame)
+            // a report must show the misuse: without a test inside the container to fail with it, the container does
+            if (block.reported) {
+                return result
+            }
+            block.reported = true
+            return TestResult.Error(result.duration, failure)
         }
         if (!frame.steps) {
             if (frame.checkpoint == null) {
@@ -163,12 +178,10 @@ abstract class MidPointConfigSpec(body: MidPointConfigSpec.() -> Unit = {}) : Fr
                 val failure = IllegalStateException("The precondition '${testCase.name.name}' of" +
                         " '${parent.name.name}' changed midPoint: a precondition only reads what the container's" +
                         " body made; change midPoint in the body")
-                frame.failure = failure
-                frame.blocker = "precondition '${testCase.name.name}'"
+                frame.block = Block(failure, "precondition '${testCase.name.name}'")
                 return TestResult.Error(result.duration, failure)
             }
-            frame.failure = result.errorOrNull
-            frame.blocker = "precondition '${testCase.name.name}'"
+            frame.block = result.errorOrNull?.let { Block(it, "precondition '${testCase.name.name}'") }
             return result
         } finally {
             frame.checkpoint?.let {
@@ -180,16 +193,20 @@ abstract class MidPointConfigSpec(body: MidPointConfigSpec.() -> Unit = {}) : Fr
     }
 
     /**
-     * A test of a container whose precondition failed or was missing: a leaf is skipped; a container runs
-     * its body, so that its tests are known, and each of them fails so.
+     * A test of a container whose precondition failed or was missing: a leaf is skipped, except the first one when
+     * no test has failed with the cause yet; a container runs its body, so that its tests are known.
      */
     private suspend fun notRun(testCase: TestCase, execute: suspend (TestCase) -> TestResult, parent: TestCase,
             frame: Frame): TestResult {
-        val cause = frame.failure ?: throw IllegalStateException("notRun without a failure")
+        val block = frame.block ?: throw IllegalStateException("notRun without a failure")
         // a leaf is skipped, not failed: a report must tell a test that did not run from one that ran and failed
-        val reason = "Not run: ${frame.blocker ?: "the precondition"} of '${parent.name.name}' failed: ${cause.message}"
+        val reason = "Not run: ${block.label} of '${parent.name.name}' failed: ${block.cause.message}"
         if (testCase.type == TestType.Container) {
-            return runContainerOnPrefix(testCase, execute, frame, cause)
+            return runContainerOnPrefix(testCase, execute, frame, block)
+        }
+        if (!block.reported) {
+            block.reported = true
+            return failing(testCase, execute, block.cause)
         }
         return TestResult.Ignored(reason)
     }
@@ -202,14 +219,14 @@ abstract class MidPointConfigSpec(body: MidPointConfigSpec.() -> Unit = {}) : Fr
      * failed or was missing before any test ran) takes it now, before the body: nothing has run since its own body.
      */
     private suspend fun runContainerOnPrefix(testCase: TestCase, execute: suspend (TestCase) -> TestResult,
-            frame: Frame, cause: Throwable): TestResult {
+            frame: Frame, block: Block): TestResult {
         if (frame.steps) {
-            return runContainer(testCase, execute, cause, frame.blocker)
+            return runContainer(testCase, execute, block)
         }
         val tester = t
         val checkpoint = frame.checkpoint ?: MidPointConfigTestLifecycle.checkpoint(tester).also { frame.checkpoint = it }
         try {
-            return runContainer(testCase, execute, cause, frame.blocker)
+            return runContainer(testCase, execute, block)
         } finally {
             MidPointConfigTestLifecycle.restore(tester, checkpoint)
             MidPointConfigTestLifecycle.bind(tester)
@@ -226,12 +243,12 @@ abstract class MidPointConfigSpec(body: MidPointConfigSpec.() -> Unit = {}) : Fr
      * did not hold gets the failure: its tests do not run.
      */
     private suspend fun runContainer(testCase: TestCase, execute: suspend (TestCase) -> TestResult,
-            failure: Throwable?, blocker: String? = null): TestResult {
+            block: Block?): TestResult {
         if (testCase.type != TestType.Container) {
             return execute(testCase)
         }
         val frame = Frame(MidPointConfigTestLifecycle.activity(t), testCase.config?.tags?.contains(Steps) == true,
-                failure, blocker)
+                block)
         frames[testCase] = frame
         try {
             return execute(testCase)

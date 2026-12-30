@@ -52,6 +52,13 @@ import com.github.wadahiro.midpoint.tester.internal.EffectsCapture.RepositoryCal
  */
 public class EffectsHook implements SmartInstantiationAwareBeanPostProcessor {
 
+    private static final ThreadLocal<long[]> THREAD_WRITES = ThreadLocal.withInitial(() -> new long[1]);
+
+    /** How many repository writes this thread has started: what a script itself wrote. */
+    static long writesOfThisThread() {
+        return THREAD_WRITES.get()[0];
+    }
+
     private static final String REPOSITORY = "repositoryService";
     private static final Set<String> REPOSITORY_WRITES = Set.of("addObject", "modifyObject", "modifyObjectDynamically",
             "deleteObject");
@@ -182,6 +189,7 @@ public class EffectsHook implements SmartInstantiationAwareBeanPostProcessor {
             boolean write = REPOSITORY_WRITES.contains(name);
             boolean read = REPOSITORY_READS.contains(name);
             if (write) {
+                THREAD_WRITES.get()[0]++;
                 injectFault(name, args);
                 String written = writtenType(args);
                 if ("TaskType".equals(written)) {

@@ -56,10 +56,10 @@ final class ScriptCallImpl implements ScriptCall {
     @Override
     public Answer<List<Object>> evaluate() {
         List<Object> output = new ArrayList<>();
-        Run run = mp.run("script " + abbreviated(), (task, result) -> {
+        Run run = mp.runCountedIfItWrites("script " + abbreviated(), (task, result) -> {
             output.addAll(mp.drivers().evaluateScript(language, code, variables, types, returnType, task, result));
             return MidPointImpl.Outcome.NONE;
-        }, true);
+        });
         return new Answer<>(output, run);
     }
 

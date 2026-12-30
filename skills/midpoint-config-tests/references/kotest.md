@@ -21,7 +21,8 @@ From section 5 of the skill (`SKILL.md`). Names, the minimal data and section 6 
   })
   ```
   - A body that changes midPoint needs the `precondition` as its first test; the tester fails a container without
-    one, one that is not first, and one that writes. It asserts what the tests depend on and midPoint derived, never
+    one (at the first test inside, when the body is followed by a container), one that is not first, and one that
+    writes. It asserts what the tests depend on and midPoint derived, never
     what a test's name claims (section 6) and never what the body passed in. When it fails, the tests after it are
     skipped.
   - Nothing between a container's tests (the next test fails and says so). A test's changes do not reach the next

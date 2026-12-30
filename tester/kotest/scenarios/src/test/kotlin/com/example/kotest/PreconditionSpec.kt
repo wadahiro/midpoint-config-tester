@@ -30,6 +30,19 @@ class PreconditionSpec : FunSpec({
         results.ignored("the second test") shouldContain "Not run"
     }
 
+    test("a body that changes midPoint and starts with a container fails the first test inside it") {
+        val results = launch(MissingPreconditionBeforeContainer::class)
+        results.error("first nested test").message!! shouldContain "is no precondition"
+        results.ignored("second nested test") shouldContain "Not run"
+        results.ignored("a sibling test") shouldContain "Not run"
+        Ran.tests shouldBe emptyList()
+    }
+
+    test("a body that changes midPoint and starts with a container without tests fails that container") {
+        val results = launch(MissingPreconditionBeforeEmptyContainer::class)
+        results.error("an empty container").message!! shouldContain "is no precondition"
+    }
+
     test("a precondition that fails skips the other tests without running them, nested ones by name") {
         val results = launch(FailingPrecondition::class)
         results.of("precondition: the user is there").shouldBeInstanceOf<TestResult.Failure>()
@@ -66,6 +79,17 @@ class PreconditionSpec : FunSpec({
         val results = launch(WritingPrecondition::class)
         results.error("precondition: writes").message!! shouldContain "changed midPoint"
         results.ignored("a test") shouldContain "Not run: precondition 'precondition: writes'"
+    }
+
+    test("a precondition may evaluate a script that only reads") {
+        val results = launch(ReadingScriptPrecondition::class)
+        results.of("precondition: a script finds the user").isSuccess shouldBe true
+        results.of("a test").isSuccess shouldBe true
+    }
+
+    test("a precondition whose script writes fails") {
+        val results = launch(WritingScriptPrecondition::class)
+        results.error("precondition: a script writes").message!! shouldContain "changed midPoint"
     }
 
     test("a body that only reads needs no precondition") {
@@ -150,6 +174,28 @@ class MissingPrecondition : MidPointConfigSpec({
 
 @EnabledIf(Launched::class)
 @MidPointConfigTest(ACCESS)
+class MissingPreconditionBeforeContainer : MidPointConfigSpec({
+    "a user is added" - {
+        t.addUser("nested")
+        "a nested container" - {
+            "first nested test" { Ran.tests += "first nested test" }
+            "second nested test" { Ran.tests += "second nested test" }
+        }
+        "a sibling test" { Ran.tests += "a sibling test" }
+    }
+})
+
+@EnabledIf(Launched::class)
+@MidPointConfigTest(ACCESS)
+class MissingPreconditionBeforeEmptyContainer : MidPointConfigSpec({
+    "a user is added" - {
+        t.addUser("empty")
+        "an empty container" - { }
+    }
+})
+
+@EnabledIf(Launched::class)
+@MidPointConfigTest(ACCESS)
 class FailingPrecondition : MidPointConfigSpec({
     "a user is added" - {
         t.addUser("failing")
@@ -217,6 +263,34 @@ class WritingPrecondition : MidPointConfigSpec({
         t.addUser("writing")
         precondition("writes") { t.addUser("writing-2") }
         "a test" { Ran.tests += "a test" }
+    }
+})
+
+private const val FIND = "midpoint.searchObjects(com.evolveum.midpoint.xml.ns._public.common.common_3.UserType.class, null, null)" +
+        ".collect { it.name.orig }"
+
+private const val ADD = "def u = midpoint.prismContext.createObjectable(com.evolveum.midpoint.xml.ns._public.common.common_3.UserType.class)" +
+        ".name(new com.evolveum.prism.xml.ns._public.types_3.PolyStringType('scripted')); midpoint.addObject(u)"
+
+@EnabledIf(Launched::class)
+@MidPointConfigTest(ACCESS)
+class ReadingScriptPrecondition : MidPointConfigSpec({
+    "a user is added" - {
+        t.addUser("scripted-read")
+        precondition("a script finds the user") {
+            t.midpoint().script(FIND).evaluate().value().toString() shouldContain "scripted-read"
+        }
+        "a test" { }
+    }
+})
+
+@EnabledIf(Launched::class)
+@MidPointConfigTest(ACCESS)
+class WritingScriptPrecondition : MidPointConfigSpec({
+    "a user is added" - {
+        t.addUser("scripted-write")
+        precondition("a script writes") { t.midpoint().script(ADD).evaluate() }
+        "a test" { }
     }
 })
 
