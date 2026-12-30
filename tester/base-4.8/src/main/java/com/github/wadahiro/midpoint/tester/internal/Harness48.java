@@ -161,6 +161,32 @@ public class Harness48 extends AbstractModelIntegrationTest implements Harness {
                 .executeOnForeground(result);
     }
 
+    /**
+     * Registers midPoint's legacy transports ({@code mail}, {@code sms}, {@code file}, {@code custom}) again when
+     * the transport service has lost them. It registers them once, at its start; a system configuration with a
+     * transport of the same name (commonly {@code mail}) replaces the legacy one, and the next change of the
+     * configuration removes the name without bringing the legacy one back. In this JVM that would leave every later
+     * deployment that sends through the legacy transport (the mail server in {@code notificationConfiguration})
+     * with "Unknown transport named 'mail'", though it starts from midPoint as started. To be called once the
+     * system configuration has been applied, when its own transports are registered; after a reset and after every
+     * time the tester applies it, as a reset skips a configuration with the version applied last.
+     */
+    @Override
+    public void restoreLegacyTransports() {
+        for (com.evolveum.midpoint.notifications.api.transports.Transport<?> transport : bean(
+                org.springframework.context.ApplicationContext.class)
+                .getBeansOfType(com.evolveum.midpoint.notifications.api.transports.Transport.class).values()) {
+            if (!transport.getClass().getPackageName().endsWith(".legacy")) {
+                continue;
+            }
+            try {
+                transportService.getTransport(transport.getName());
+            } catch (IllegalStateException e) {
+                transportService.registerTransport(transport);
+            }
+        }
+    }
+
     @Override
     public void resetInternals() {
         LineSupport.clearRepositoryCaches(sqaleRepoContext);
@@ -171,6 +197,7 @@ public class Harness48 extends AbstractModelIntegrationTest implements Harness {
         } else {
             LineSupport.invalidateCaches(this);
         }
+        restoreLegacyTransports();
         // Quartz keeps its jobs in memory: drop those of tasks the reset removed, reschedule the restored ones (the
         // scheduler is held: TesterRuntime.reset puts the triggers back on the restored schedules, see TaskSchedules)
         if (TaskSchedules.inLineAtReset()) {

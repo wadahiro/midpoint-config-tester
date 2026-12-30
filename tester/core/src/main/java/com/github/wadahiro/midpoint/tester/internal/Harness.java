@@ -44,6 +44,13 @@ public interface Harness {
      */
     void resetInternals();
 
+    /**
+     * Registers midPoint's legacy transports again when a change of the system configuration has removed one; before
+     * 4.8 there is no transport service to lose them.
+     */
+    default void restoreLegacyTransports() {
+    }
+
     // ---- background work ----------------------------------------------------------------------------------------
 
     /**

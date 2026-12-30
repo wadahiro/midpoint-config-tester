@@ -1825,6 +1825,7 @@ final class MidPointImpl implements MidPoint {
                     .dispatch(true, true, result);
             return null;
         });
+        harness.restoreLegacyTransports();
     }
 
     <O extends ObjectType> void patchStored(Class<O> type, String oid, java.util.function.UnaryOperator<String> transform,

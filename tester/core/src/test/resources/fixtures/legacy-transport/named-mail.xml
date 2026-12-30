@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A transport of the tester's own, named as midPoint's legacy one. -->
+<systemConfiguration oid="00000000-0000-0000-0000-000000000001"
+        xmlns="http://midpoint.evolveum.com/xml/ns/public/common/common-3">
+    <name>SystemConfiguration</name>
+    <messageTransportConfiguration>
+        <mail>
+            <name>mail</name>
+            <server><host>smtp.example.com</host></server>
+            <defaultFrom>idm@example.com</defaultFrom>
+        </mail>
+    </messageTransportConfiguration>
+</systemConfiguration>

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A welcome mail through midPoint's legacy transport "mail" (the server in notificationConfiguration). -->
+<systemConfiguration oid="00000000-0000-0000-0000-000000000001"
+        xmlns="http://midpoint.evolveum.com/xml/ns/public/common/common-3">
+    <name>SystemConfiguration</name>
+    <notificationConfiguration>
+        <mail>
+            <server><host>smtp.example.com</host></server>
+            <defaultFrom>idm@example.com</defaultFrom>
+        </mail>
+        <handler>
+            <operation>add</operation>
+            <simpleUserNotifier>
+                <recipientExpression><script><code>requestee?.emailAddress</code></script></recipientExpression>
+                <subjectExpression><script><code>'Welcome'</code></script></subjectExpression>
+                <bodyExpression><script><code>'Hello'</code></script></bodyExpression>
+                <transport>mail</transport>
+            </simpleUserNotifier>
+        </handler>
+    </notificationConfiguration>
+</systemConfiguration>
