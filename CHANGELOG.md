@@ -1,3 +1,17 @@
+# [0.31.0](https://github.com/wadahiro/midpoint-config-tester/compare/v0.30.0...v0.31.0) (2026-12-30)
+
+
+### Bug Fixes
+
+* report missing preconditions and count only real writes ([5e8c850](https://github.com/wadahiro/midpoint-config-tester/commit/5e8c85012a558a7e97fdda06fd5901a40435c230))
+
+
+### Features
+
+* fill in more of the GUI's forms and explain refusals ([a13cfa8](https://github.com/wadahiro/midpoint-config-tester/commit/a13cfa82752f5c7e3f3ccb4ca869207d045aeea2))
+* keep the mirror closer to the real target system ([924f6ce](https://github.com/wadahiro/midpoint-config-tester/commit/924f6ce9aaa5bb4c6c1dde4437f31178b7de6f17))
+* make what a mirrored directory makes itself ([04a14f7](https://github.com/wadahiro/midpoint-config-tester/commit/04a14f7f8e751c890d51714b7003a666722d7f5e))
+
 # [0.30.0](https://github.com/wadahiro/midpoint-config-tester/compare/v0.29.3...v0.30.0) (2026-12-30)
 
 
